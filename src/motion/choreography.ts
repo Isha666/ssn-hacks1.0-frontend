@@ -57,4 +57,23 @@ export function spring(
   };
 }
 
-export const pathReveal = (progress: number) => smooth(0.76, 0.97, progress);
+export const pathReveal = (progress: number) => smooth(0.76, 0.925, progress);
+
+export const journeyWarmth = (p: number) => smooth(0.77, 0.955, p);
+export function helixTravel(p: number) {
+  const phase = cardPhase(p);
+  return {
+    rotation: (-phase * Math.PI) / 2,
+    descent: -phase * 1.05 * (1 - smooth(0.65, 0.82, p)),
+  };
+}
+export function prizeArrival(p: number, index: number) {
+  const amount = clamp((p - (0.918 + index * 0.004)) / 0.043);
+  const offset =
+    amount < 0.78
+      ? 8 * (1 - (amount / 0.78) ** 2)
+      : 0.18 *
+        Math.sin(((amount - 0.78) / 0.22) * Math.PI * 2) *
+        Math.exp(-(amount - 0.78) * 12);
+  return { amount, offset: amount >= 1 ? 0 : offset };
+}

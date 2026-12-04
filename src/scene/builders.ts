@@ -58,10 +58,15 @@ export function ribbon(phase = 0, height = 9.5, turns = 1.22, widthScale = 1) {
   for (let i = 0; i <= rings; i++) {
     const t = i / rings,
       a = t * Math.PI * 2 * turns + phase,
-      r =
+      r0 =
         1.65 +
         0.31 * Math.sin(t * 9 + phase) +
         0.35 * Math.exp(-Math.pow((t - 0.5) * 5, 2)),
+      edgeA = Math.min(1, t / 0.1),
+      edgeB = Math.min(1, (1 - t) / 0.1),
+      envelope =
+        edgeA * edgeA * (3 - 2 * edgeA) * edgeB * edgeB * (3 - 2 * edgeB),
+      r = r0 * envelope,
       y = (t - 0.5) * height;
     const centre = new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r * 0.77);
     const tangent = new T.Vector3(
@@ -78,8 +83,9 @@ export function ribbon(phase = 0, height = 9.5, turns = 1.22, widthScale = 1) {
     const twist = t * 7 + phase;
     for (let j = 0; j <= sides; j++) {
       const theta = (j / sides) * 6.28;
-      const xx = Math.cos(theta) * width * widthScale,
-        zz = Math.sin(theta) * thick;
+      const xx =
+          Math.cos(theta) * width * widthScale * (0.12 + 0.88 * envelope),
+        zz = Math.sin(theta) * thick * (0.12 + 0.88 * envelope);
       const u = xx * Math.cos(twist) - zz * Math.sin(twist),
         v = xx * Math.sin(twist) + zz * Math.cos(twist);
       const p = centre
@@ -320,38 +326,108 @@ export function createEngine(f: Finishes) {
     const arm = mesh(geo, material, spiral);
     arm.morphTargetInfluences![0] = 0;
   }
+  // The ribbon tapers into sockets on a single, continuous central suspension.
+  const spine = mesh(
+    new T.CylinderGeometry(0.032, 0.032, 1, 12),
+    f.chrome,
+    root,
+  );
+  const axisCaps = [-1, 1].map((sign) => {
+    const mount = new T.Group();
+    root.add(mount);
+    mesh(new T.CylinderGeometry(0.14, 0.14, 0.16, 24), f.chrome, mount);
+    const trim = mesh(
+      new T.TorusGeometry(0.142, 0.018, 8, 32),
+      f.glow("#b5e1de", 1),
+      mount,
+    );
+    trim.rotation.x = Math.PI / 2;
+    mount.position.y = sign * 4.3;
+    return mount;
+  });
   const capProfile = [
     new T.Vector2(0, 0),
-    new T.Vector2(0.2, 0),
-    new T.Vector2(0.27, 0.16),
-    new T.Vector2(0.8, 0.29),
-    new T.Vector2(1.22, 0.4),
-    new T.Vector2(1.25, 0.48),
-    new T.Vector2(1.05, 0.52),
-    new T.Vector2(0, 0.52),
+    new T.Vector2(0.22, 0),
+    new T.Vector2(0.85, 0.12),
+    new T.Vector2(1.08, 0.24),
+    new T.Vector2(1.02, 0.33),
+    new T.Vector2(0.76, 0.52),
+    new T.Vector2(0.46, 0.7),
+    new T.Vector2(0.24, 0.87),
+    new T.Vector2(0.1, 1.02),
+    new T.Vector2(0, 1.05),
   ];
-  const crownGeometry = new T.LatheGeometry(capProfile, 96),
-    crownPositions = crownGeometry.getAttribute(
-      "position",
-    ) as T.BufferAttribute;
-  for (let i = 0; i < crownPositions.count; i++) {
-    const x = crownPositions.getX(i),
-      z = crownPositions.getZ(i),
-      r = Math.hypot(x, z),
-      a = Math.atan2(z, x),
-      weight = Math.min(1, r / 1.25),
-      flute = 1 + 0.07 * Math.cos(a * 3);
-    crownPositions.setXYZ(
-      i,
-      x * flute,
-      crownPositions.getY(i) + Math.sin(a * 3 + 0.5) * 0.12 * weight,
-      z * flute,
+  mesh(new T.LatheGeometry(capProfile, 80), f.chrome, root, 0, 3.2, 0);
+  for (const [radius, y] of [
+    [1.04, 3.44],
+    [0.78, 3.71],
+    [0.26, 4.07],
+  ]) {
+    const ring = mesh(
+      new T.TorusGeometry(radius, 0.018, 8, 64),
+      f.glow("#c8b3e3", 1),
+      root,
+      0,
+      y,
+      0,
+    );
+    ring.rotation.x = Math.PI / 2;
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3,
+      petal = new T.CatmullRomCurve3([
+        new T.Vector3(Math.cos(a) * 0.14, 4.17, Math.sin(a) * 0.14),
+        new T.Vector3(Math.cos(a) * 0.7, 3.93, Math.sin(a) * 0.7),
+        new T.Vector3(Math.cos(a) * 1.05, 3.45, Math.sin(a) * 1.05),
+      ]);
+    mesh(new T.TubeGeometry(petal, 24, 0.018, 7, false), f.pearl, root);
+    const crystal = mesh(
+      new T.OctahedronGeometry(0.085, 0),
+      f.pearl,
+      root,
+      Math.cos(a) * 0.94,
+      3.05,
+      Math.sin(a) * 0.94,
+    );
+    crystal.scale.y = 1.9;
+    mesh(
+      new T.CylinderGeometry(0.009, 0.009, 0.25, 6),
+      f.chrome,
+      root,
+      Math.cos(a) * 0.94,
+      3.33,
+      Math.sin(a) * 0.94,
     );
   }
-  crownPositions.needsUpdate = true;
-  crownGeometry.computeVertexNormals();
-  mesh(crownGeometry, f.chrome, root, 0, 3.2, 0);
-
+  const baseProfile = [
+    new T.Vector2(0, 0),
+    new T.Vector2(0.13, 0),
+    new T.Vector2(0.24, 0.12),
+    new T.Vector2(0.58, 0.24),
+    new T.Vector2(0.95, 0.36),
+    new T.Vector2(1.01, 0.43),
+    new T.Vector2(0.86, 0.5),
+    new T.Vector2(0, 0.5),
+  ];
+  mesh(new T.LatheGeometry(baseProfile, 64), f.chrome, root, 0, -2.35, 0);
+  const baseRim = mesh(
+    new T.TorusGeometry(0.95, 0.018, 8, 64),
+    f.glow("#a9dbd9", 1),
+    root,
+    0,
+    -1.99,
+    0,
+  );
+  baseRim.rotation.x = Math.PI / 2;
+  const pendant = mesh(
+    new T.OctahedronGeometry(0.14, 1),
+    f.pearl,
+    root,
+    0,
+    -2.52,
+    0,
+  );
+  pendant.scale.y = 1.8;
   const topLight = mesh(
     new T.CylinderGeometry(0.23, 0.23, 0.025, 32),
     f.glow("#ffdab8", 2),
@@ -499,6 +575,8 @@ export function createEngine(f: Finishes) {
     fragments,
     fragmentSeeds,
     casing,
+    spine,
+    axisCaps,
     casingMaterials,
     seed,
   };

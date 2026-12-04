@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { floatingCoins } from "./Coins";
 import { magicField, weaveEntrance, umbilical, helixBreakup } from "./Magic";
 import {
   attachSceneInput,
@@ -16,6 +17,9 @@ import { createPendulums, stepPendulums } from "../motion/pendulums";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
   chapter,
+  helixTravel,
+  journeyWarmth,
+  prizeArrival,
   pathReveal,
   mix,
   orbitPose,
@@ -56,6 +60,7 @@ function Factory({ model, onReady, onFact }: Props) {
     time = useRef(0),
     ready = useRef(false),
     entrance = useRef(0),
+    prizeLanded = useRef(false),
     inspection = useRef(defaultView()),
     warm = useRef({ progress: -1, frames: 0 }),
     motion = useRef({
@@ -82,6 +87,7 @@ function Factory({ model, onReady, onFact }: Props) {
       prize = prizeMechanism(f),
       pendulums = createPendulums(prize.colliders),
       magic = magicField(),
+      coins = floatingCoins(gl.domElement.clientWidth < 650 ? 24 : 42),
       weave = weaveEntrance(engine.root),
       breakup = helixBreakup(engine.spiral),
       intake = umbilical(f.chrome),
@@ -98,7 +104,7 @@ function Factory({ model, onReady, onFact }: Props) {
         point.add(new T.Vector3().fromBufferAttribute(attribute, i));
       return point.multiplyScalar(1 / 20);
     });
-    root.add(magic.root, intake.root, outlet.root);
+    root.add(magic.root, coins.root, intake.root, outlet.root);
     engine.root.add(weave.root);
     root.add(dust.root, engine.seed);
     root.add(
@@ -183,6 +189,7 @@ function Factory({ model, onReady, onFact }: Props) {
       pendulums,
       terminals,
       magic,
+      coins,
       weave,
       breakup,
       intake,
@@ -261,7 +268,9 @@ function Factory({ model, onReady, onFact }: Props) {
     motion.current.y = pointerY.position;
     motion.current.vy = pointerY.velocity;
     const gather = smooth(0.09, 0.25, p),
-      travel = smooth(0.89, 0.975, p),
+      travel = smooth(0.84, 0.935, p),
+      warmth = journeyWarmth(p),
+      ride = helixTravel(p),
       scale = phone ? 0.64 : portrait ? 0.86 : 1;
     const { engine, thread, cards, dust, prize } = parts;
     if (m.reduced || m.paused || p > 0.035) entrance.current = 2.4;
@@ -325,6 +334,14 @@ function Factory({ model, onReady, onFact }: Props) {
     parts.weave.wand.rotation.z = -0.5 + Math.sin(wandAngle) * 0.45;
     engine.city.cars.visible = formed > 0.58;
     gl.domElement.dataset.formation = formed.toFixed(3);
+    const axisLength = mix(mix(8.6, 12.8, gather), 7.2, c.dissolve),
+      axisMid = 0.6 * c.dissolve;
+    engine.spine.scale.y = axisLength;
+    engine.spine.position.y = axisMid;
+    engine.axisCaps.forEach(
+      (mount, i) =>
+        (mount.position.y = axisMid + ((i === 0 ? -1 : 1) * axisLength) / 2),
+    );
     engine.root.updateMatrixWorld(true);
     parts.weave.height.value = engine.root.localToWorld(
       parts.weave.wand.position.clone(),
@@ -337,7 +354,9 @@ function Factory({ model, onReady, onFact }: Props) {
         object.visible = formed > 0.42;
     });
     parts.intake.end.value.copy(
-      engine.root.localToWorld(new T.Vector3(0, 3.7, 0)),
+      engine.root.localToWorld(
+        new T.Vector3(0, engine.axisCaps[1].position.y, 0),
+      ),
     );
     parts.intake.start.value
       .copy(parts.intake.end.value)
@@ -355,8 +374,9 @@ function Factory({ model, onReady, onFact }: Props) {
       motion.current.x,
       -motion.current.y,
     );
-    parts.magic.material.uniforms.warmth.value = c.prizes;
-    engine.spiral.rotation.y = t * 0.025 * (1 - c.dissolve);
+    parts.magic.material.uniforms.warmth.value = warmth;
+    parts.coins.update(t, warmth, travel * (portrait ? 14 : 16.8));
+    engine.spiral.rotation.y = (ride.rotation + t * 0.025) * (1 - c.dissolve);
     engine.spiral.scale.setScalar(1 - c.dissolve * 0.13);
     engine.spiral.visible = c.dissolve < 0.999;
     parts.breakup.value = c.dissolve;
@@ -373,7 +393,9 @@ function Factory({ model, onReady, onFact }: Props) {
       ),
     );
     parts.outlet.start.value.lerp(
-      engine.root.localToWorld(new T.Vector3(0, -1.87, 0)),
+      engine.root.localToWorld(
+        new T.Vector3(0, engine.axisCaps[0].position.y, 0),
+      ),
       c.dissolve,
     );
     const conversion = smooth(0.715, 0.785, p);
@@ -425,10 +447,12 @@ function Factory({ model, onReady, onFact }: Props) {
     dust.root.position
       .copy(engine.root.position)
       .multiplyScalar(1 - dustGather);
-    dust.root.scale.setScalar(mix(engine.root.scale.x, 1, dustGather));
+    dust.root.scale.setScalar(
+      mix(engine.root.scale.x * engine.spiral.scale.x, 1, dustGather),
+    );
     dust.root.rotation.set(
       engine.root.rotation.x * (1 - dustGather),
-      engine.root.rotation.y * (1 - dustGather),
+      (engine.root.rotation.y + engine.spiral.rotation.y) * (1 - dustGather),
       engine.root.rotation.z * (1 - dustGather),
     );
     dust.material.uniforms.opacity.value =
@@ -438,14 +462,14 @@ function Factory({ model, onReady, onFact }: Props) {
     thread.root.visible = true;
     thread.cableMaterial.opacity = threadReveal;
     thread.cableMaterial.emissive.set("#ffc13b");
-    thread.cableMaterial.emissiveIntensity = c.prizes * 0.35;
+    thread.cableMaterial.emissiveIntensity = warmth * 0.22;
     thread.markerMaterial.color
       .set("#c0a3ff")
-      .lerp(new T.Color("#ffc13b"), c.prizes);
+      .lerp(new T.Color("#ffc13b"), warmth);
     thread.signal.uniforms.opacity.value = threadReveal;
     thread.signal.uniforms.time.value = t;
-    thread.signal.uniforms.warmth.value = c.prizes;
-    thread.dustMat.uniforms.warmth.value = c.prizes;
+    thread.signal.uniforms.warmth.value = warmth;
+    thread.dustMat.uniforms.warmth.value = warmth;
     thread.dustMat.uniforms.time.value = t;
     thread.dustMat.uniforms.opacity.value = threadReveal * Math.sqrt(draw);
     let settling = false;
@@ -492,7 +516,7 @@ function Factory({ model, onReady, onFact }: Props) {
         y -= 0.7;
         s *= 0.88;
       }
-      card.root.position.set(x, y + leave * 5, z - leave * 4);
+      card.root.position.set(x, y + ride.descent + leave * 5, z - leave * 4);
       card.root.rotation.set(
         0.035 + Math.sin(t * 0.2 + i) * 0.015,
         mix(initial[3], Math.sin(orbit.angle) * 0.3, blend) * (1 - focus * 0.8),
@@ -512,18 +536,47 @@ function Factory({ model, onReady, onFact }: Props) {
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
     prize.root.rotation.y = -0.18;
-    if (prize.root.visible && !m.paused && !m.reduced)
-      stepPendulums(parts.pendulums, dt);
+    const opened = m.reduced ? 1 : smooth(0.935, 0.955, p);
+    prize.lids.forEach((lid, i) => {
+      const retract = smooth(0.6, 1, opened);
+      lid.rotation.z = (i === 0 ? -1 : 1) * opened * 1.25;
+      lid.scale.setScalar(1 - retract);
+      lid.position.y = -3.61 - retract * 0.23;
+      lid.visible = retract < 0.999;
+    });
+    prize.laurel.scale.x = 1.6 * mix(0.06, 1, opened);
+    prize.laurel.rotation.y = (1 - opened) * 0.6;
+    const assembled = prizeArrival(p, 6).amount > 0.995;
+    if (prizeLanded.current && p < 0.91) {
+      Object.assign(parts.pendulums, createPendulums(prize.colliders));
+      prizeLanded.current = false;
+    }
+    if (assembled) {
+      prizeLanded.current = true;
+      if (prize.root.visible && !m.paused && !m.reduced)
+        stepPendulums(parts.pendulums, dt);
+    }
     prize.letters.forEach((letter, i) => {
-      letter.rotation.z = m.reduced ? 0 : parts.pendulums.bodies[i].angle;
-      letter.rotation.x = (1 - travel) * 0.4;
+      const arrival = prizeArrival(p, i);
+      letter.position.y = 3.55 + (m.reduced ? 0 : arrival.offset);
+      letter.rotation.z = m.reduced
+        ? 0
+        : parts.pendulums.bodies[i].angle * arrival.amount;
+      letter.rotation.x = 0;
       letter.position.z = 0;
     });
+    gl.domElement.dataset.prizeAssembled = String(assembled);
+    gl.domElement.dataset.prizeOpened = opened.toFixed(3);
+    gl.domElement.dataset.prizeDrop = prizeArrival(p, 3).offset.toFixed(3);
+    gl.domElement.dataset.coinsVisible = String(parts.coins.root.visible);
+    gl.domElement.dataset.sceneWarmth = warmth.toFixed(3);
+    gl.domElement.dataset.helixTurn = ride.rotation.toFixed(3);
+    gl.domElement.dataset.helixDescent = ride.descent.toFixed(3);
     gl.domElement.dataset.collisions = String(parts.pendulums.collisions);
     parts.background.material.uniforms.time.value = t;
-    parts.background.material.uniforms.warmth.value = c.prizes;
+    parts.background.material.uniforms.warmth.value = warmth;
     parts.floor.mist.uniforms.time.value = t;
-    parts.floor.mist.uniforms.warmth.value = c.prizes;
+    parts.floor.mist.uniforms.warmth.value = warmth;
     // Scroll samples the very same arc-length-parameterized curve used by the wire.
     const anchor = thread.curve.getPointAt(travel),
       start = thread.curve.getPointAt(0),
@@ -550,6 +603,8 @@ function Factory({ model, onReady, onFact }: Props) {
         ),
       anchor.z * (1 - travel),
     );
+    camera.position.y += ride.descent;
+    aim.y += ride.descent;
     const inspecting = applyInspection(
       camera,
       aim,

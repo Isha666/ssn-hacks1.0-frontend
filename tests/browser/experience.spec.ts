@@ -296,10 +296,10 @@ test("scroll draws and retracts the conduit while only the helix dissolves", asy
   });
   for (const [progress, minimum, maximum] of [
     [0.7, 0, 0],
-    [0.845, 0.25, 0.5],
+    [0.845, 0.45, 0.65],
     [0.94, 0.9, 1],
     [0.99, 1, 1],
-    [0.845, 0.25, 0.5],
+    [0.845, 0.45, 0.65],
   ]) {
     await page.evaluate((value) => {
       const element = document.querySelector(".journey") as HTMLElement;
@@ -328,4 +328,62 @@ test("scroll draws and retracts the conduit while only the helix dissolves", asy
       await expect(canvas).toHaveAttribute("data-source-connected", "true");
     }
   }
+});
+
+test("helix descent leads into an early coin transition and a staged prize assembly", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+  await page.getByRole("button", { name: "Pause motion", exact: true }).click();
+  const canvas = page.locator(".webgl canvas");
+  const scroll = async (value: number) => {
+    await page.evaluate((p) => {
+      const node = document.querySelector(".journey") as HTMLElement;
+      scrollTo({
+        top: (node.offsetHeight - innerHeight) * p,
+        behavior: "instant",
+      });
+    }, value);
+    await page.waitForFunction(
+      (p) =>
+        Math.abs(
+          Number(
+            document.querySelector(".stage")?.getAttribute("data-progress"),
+          ) - p,
+        ) < 0.002,
+      value,
+    );
+  };
+  await scroll(0.28);
+  await expect(canvas).toHaveAttribute("data-helix-turn", "0.000");
+  await scroll(0.62);
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-helix-descent")))
+    .toBeLessThan(-3);
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-helix-turn")))
+    .toBeLessThan(-4.7);
+  await scroll(0.865);
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-scene-warmth")))
+    .toBeGreaterThan(0.5);
+  await expect(canvas).toHaveAttribute("data-coins-visible", "true");
+  await scroll(0.945);
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-prize-opened")))
+    .toBeGreaterThan(0.4);
+  await expect(canvas).toHaveAttribute("data-prize-assembled", "false");
+  await page.screenshot({ path: info.outputPath("prize-opening.png") });
+  await scroll(0.96);
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-prize-drop")))
+    .toBeLessThan(8);
+  await expect(canvas).toHaveAttribute("data-prize-assembled", "false");
+  await page.screenshot({ path: info.outputPath("prize-dropping.png") });
+  await scroll(0.99);
+  await expect(canvas).toHaveAttribute("data-prize-assembled", "true");
+  await page.screenshot({ path: info.outputPath("prize-assembled.png") });
 });

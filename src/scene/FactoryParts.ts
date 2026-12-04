@@ -197,12 +197,18 @@ export function prizeMechanism(f: Finishes) {
       );
       pivot.add(new T.Mesh(geo, [gold, side]));
     }
+    const box = new T.Box3();
+    for (const geo of geometries) {
+      geo.computeBoundingBox();
+      box.union(geo.boundingBox!);
+    }
+    const wireLength = Math.max(0.1, -box.max.y);
     mesh(
-      new T.CylinderGeometry(0.012, 0.012, 1.05, 8),
+      new T.CylinderGeometry(0.012, 0.012, wireLength, 8),
       frame,
       pivot,
       0,
-      -0.525,
+      -wireLength / 2,
       0,
     );
     mesh(
@@ -210,14 +216,9 @@ export function prizeMechanism(f: Finishes) {
       gold,
       pivot,
       0,
-      -1.05,
+      -wireLength,
       0,
     );
-    const box = new T.Box3();
-    for (const geo of geometries) {
-      geo.computeBoundingBox();
-      box.union(geo.boundingBox!);
-    }
     colliders.push({
       anchor: pivot.position.x,
       length: -(box.min.y + box.max.y) / 2,
@@ -299,6 +300,35 @@ export function prizeMechanism(f: Finishes) {
     0,
   );
   baseGlow.rotation.x = Math.PI / 2;
+  const lids = [1, -1].map((sign) => {
+    const hinge = new T.Group();
+    hinge.position.set(sign * 1.7, -3.61, 0);
+    root.add(hinge);
+    const geo = new T.CylinderGeometry(
+      1.7,
+      1.7,
+      0.11,
+      48,
+      1,
+      false,
+      sign === 1 ? 0 : Math.PI,
+      Math.PI,
+    );
+    geo.translate(-sign * 1.7, 0, 0);
+    mesh(geo, frame, hinge);
+    const lipCurve = new T.CatmullRomCurve3(
+      Array.from({ length: 33 }, (_, i) => {
+        const a = (i / 32) * Math.PI;
+        return new T.Vector3(
+          sign * 1.7 * Math.sin(a) - sign * 1.7,
+          0.065,
+          1.7 * Math.cos(a),
+        );
+      }),
+    );
+    mesh(new T.TubeGeometry(lipCurve, 48, 0.018, 7, false), amber, hinge);
+    return hinge;
+  });
   const laurel = new T.Group();
   root.add(laurel);
   laurel.scale.set(1.6, 1.3, 1);
@@ -423,5 +453,5 @@ export function prizeMechanism(f: Finishes) {
   const pedestalLight = new T.PointLight("#ffbb27", 1.5, 5, 2);
   pedestalLight.position.set(0, -3.5, 0.5);
   root.add(pedestalLight);
-  return { root, letters, gold, side, colliders };
+  return { root, letters, gold, side, colliders, lids, laurel };
 }

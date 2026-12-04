@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   chapter,
+  journeyWarmth,
+  helixTravel,
+  prizeArrival,
   pathReveal,
   orbitPose,
   spring,
@@ -64,6 +67,24 @@ describe("the continuous factory journey", () => {
     const original = pathReveal(0.84);
     pathReveal(0.99);
     expect(pathReveal(0.84)).toBe(original);
+  });
+  it("turns and descends through the facts, then releases that camera descent before the description", () => {
+    expect(helixTravel(stops.date).rotation).toBeCloseTo(0);
+    expect(helixTravel(stops.date).descent).toBeCloseTo(0);
+    expect(helixTravel(stops.members).rotation).toBeCloseTo(-Math.PI * 1.5, 6);
+    expect(helixTravel(stops.members).descent).toBeCloseTo(-3.15, 6);
+    expect(helixTravel(0.845).descent).toBeCloseTo(0);
+  });
+  it("warms the approach before the prize and staggers the dropping numerals", () => {
+    expect(journeyWarmth(0.865)).toBeGreaterThan(0.5);
+    expect(chapter(0.865).prizes).toBe(0);
+    expect(prizeArrival(0.94, 0).offset).toBeLessThan(
+      prizeArrival(0.94, 6).offset,
+    );
+    for (let i = 0; i < 7; i++) {
+      expect(prizeArrival(0.89, i).offset).toBe(8);
+      expect(prizeArrival(0.99, i)).toEqual({ amount: 1, offset: 0 });
+    }
   });
   it("settles pointer motion consistently at different frame rates without overshoot", () => {
     const once = spring(0, 0, 1, 1 / 30),

@@ -24,7 +24,7 @@ export function createPendulums(
   return {
     bodies: shapes.map((shape, i) => ({
       ...shape,
-      angle: i === 0 ? -0.22 : i === shapes.length - 1 ? 0.22 : 0,
+      angle: i === 0 ? -0.32 : i === shapes.length - 1 ? 0.32 : 0,
       velocity: 0,
       inertia:
         shape.mass *
@@ -105,7 +105,7 @@ export function stepPendulums(system: PendulumSystem, delta: number) {
     system.bodies.forEach((body, i) => {
       const drive =
         system.drive && (i === 0 || i === system.bodies.length - 1)
-          ? 0.36 * Math.sin(system.time * 1.9 + (i === 0 ? 0 : Math.PI))
+          ? 0.6 * Math.sin(system.time * 1.9 + (i === 0 ? 0 : Math.PI))
           : 0;
       body.velocity +=
         ((-9.81 / body.length) * Math.sin(body.angle) -
