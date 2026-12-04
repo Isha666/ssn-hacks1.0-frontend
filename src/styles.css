@@ -1873,3 +1873,62 @@ html:not([data-scene-intro="ready"]) .progress-rail {
     margin: 0 auto;
   }
 }
+
+/* Scroll opens the book itself, then introduces its controls. */
+.folio-interior {
+  position: absolute;
+  inset: 5px;
+  background: #ece3f0;
+  color: #392748;
+  padding: 16% 10%;
+  border-radius: 3px 9px 9px 3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font:
+    700 14px/1.15 Syne,
+    sans-serif;
+}
+.folio-interior small {
+  font:
+    500 7px/1.5 Space,
+    sans-serif;
+}
+.folio-object {
+  transform: rotateX(7deg) rotateY(calc(-16deg + var(--folio-open, 0) * 24deg))
+    rotateZ(calc(5deg - var(--folio-open, 0) * 5deg));
+}
+.folio-cover {
+  transform: rotateY(calc(var(--folio-open, 0) * -82deg));
+  backface-visibility: hidden;
+  transition: none;
+}
+.folio-shell:hover .folio-cover,
+.folio-shell:focus-within .folio-cover {
+  transform: rotateY(calc(-82deg * var(--folio-open, 0)));
+}
+.folio-open-label {
+  opacity: var(--folio-open, 0);
+  transform: translateY(calc((1 - var(--folio-open, 0)) * 14px));
+}
+@media (max-aspect-ratio: 1/1) {
+  .folio-interior {
+    font-size: 10px;
+  }
+  .folio-interior small {
+    font-size: 5px;
+  }
+}
+@media (max-width: 340px) {
+  .folio-interior {
+    font-size: 6px;
+  }
+  .folio-interior small {
+    font-size: 3px;
+  }
+}
+
+.folio-interior b {
+  font-size: 0.78em;
+  overflow-wrap: anywhere;
+}

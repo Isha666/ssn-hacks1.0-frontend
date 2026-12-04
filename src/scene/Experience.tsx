@@ -432,7 +432,7 @@ function Factory({ model, onReady, onFact }: Props) {
     parts.outlet.endDirection.value.copy(thread.curve.getTangentAt(0));
     parts.intake.root.visible = true;
     parts.outlet.root.visible = true;
-    parts.magic.root.position.x = travel * 14;
+
     parts.magic.material.uniforms.time.value = t;
     parts.magic.material.uniforms.progress.value = p;
     parts.magic.material.uniforms.ratio.value = gl.getPixelRatio();
@@ -706,6 +706,10 @@ function Factory({ model, onReady, onFact }: Props) {
       dt,
       m.reduced,
     );
+    // Keep the atmosphere behind the current view throughout the wire journey.
+    parts.magic.root.position.copy(camera.position);
+    parts.magic.root.quaternion.copy(camera.quaternion);
+    parts.magic.root.translateZ(-15);
     parts.gates.update(p, camera, warmth);
     if (m.reduced) parts.gates.root.visible = false;
     const coinOrigin = prize.root.localToWorld(new T.Vector3(0, -3.6, 0)),

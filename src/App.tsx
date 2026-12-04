@@ -40,6 +40,7 @@ const Star = () => (
   </svg>
 );
 export default function App() {
+  const navigationTween = useRef<gsap.core.Tween | null>(null);
   const journey = useRef<HTMLElement>(null),
     stage = useRef<HTMLDivElement>(null),
     hero = useRef<HTMLElement>(null),
@@ -79,6 +80,7 @@ export default function App() {
   const navigate = useCallback(
     (progress: number, hash: string) => {
       if (!journey.current) return;
+      navigationTween.current?.kill();
       if (failed) {
         document
           .getElementById(
@@ -94,14 +96,46 @@ export default function App() {
       ScrollTrigger.refresh();
       const top = journey.current.getBoundingClientRect().top + scrollY,
         range = journey.current.offsetHeight - innerHeight;
-      window.scrollTo({
-        top: top + Math.max(1, range) * progress,
-        behavior: reduced ? "instant" : "smooth",
-      });
+      const destination = top + Math.max(1, range) * progress;
+      // Navbar routes enter at the relevant threshold instead of flying through every chapter.
+      const entry =
+        hash === "prizes"
+          ? 0.86
+          : hash === "about" && progress === stops.about
+            ? 0.08
+            : progress;
+      if (!reduced && entry !== progress) {
+        window.scrollTo({
+          top: top + Math.max(1, range) * entry,
+          behavior: "instant",
+        });
+        const scroll = { y: top + Math.max(1, range) * entry };
+        navigationTween.current = gsap.to(scroll, {
+          y: destination,
+          duration: 1.05,
+          ease: "power2.inOut",
+          onUpdate: () =>
+            window.scrollTo({ top: scroll.y, behavior: "instant" }),
+        });
+      } else
+        window.scrollTo({
+          top: destination,
+          behavior: reduced ? "instant" : "smooth",
+        });
       history.replaceState(null, "", "#" + hash);
     },
     [failed, reduced],
   );
+  useEffect(() => {
+    const cancel = () => navigationTween.current?.kill();
+    window.addEventListener("wheel", cancel, { passive: true });
+    window.addEventListener("touchstart", cancel, { passive: true });
+    return () => {
+      cancel();
+      window.removeEventListener("wheel", cancel);
+      window.removeEventListener("touchstart", cancel);
+    };
+  }, []);
   const fact = useCallback(
     (i: number) => {
       navigate(stops.date + (i * (stops.members - stops.date)) / 3, "about");
@@ -183,7 +217,7 @@ export default function App() {
         el.style.setProperty("--about", String(c.about));
         el.style.setProperty("--prizes", String(c.prizes));
         el.style.setProperty("--description", String(c.description));
-        el.style.setProperty("--folio-open", String(smooth(0.775, 0.845, p)));
+        el.style.setProperty("--folio-open", String(smooth(0.8, 0.865, p)));
         el.style.setProperty("--cards", String(c.cards));
         el.style.setProperty("--progress", String(p));
         el.style.setProperty("--intro-y", `${-40 * (1 - c.hero)}px`);
@@ -400,6 +434,14 @@ export default function App() {
                 <span className="folio-object" aria-hidden="true">
                   <span className="folio-back" />
                   <span className="folio-pages" />
+                  <span className="folio-interior">
+                    <b>
+                      MAKE IT
+                      <br />
+                      IMPOSSIBLE.
+                    </b>
+                    <small>24 HOURS. ONE EXTRAORDINARY BUILD.</small>
+                  </span>
                   <span className="folio-cover">
                     <span>SSN HACKS 1.0</span>
                     <strong>
