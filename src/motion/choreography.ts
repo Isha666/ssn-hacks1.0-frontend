@@ -36,7 +36,7 @@ export function orbitPose(p: number, index: number) {
   return {
     angle,
     x: Math.sin(angle) * (3.15 + (index % 2) * 0.22),
-    y: -0.5 + Math.sin(angle * 0.75 + index * 0.8) * 0.55,
+    y: -0.5 + (index - cardPhase(p)) * 1.16 + Math.sin(angle) * 0.22,
     z: Math.cos(angle) * 2.65,
     front: Math.max(0, Math.cos(angle)),
   };

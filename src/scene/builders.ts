@@ -520,10 +520,14 @@ export function createThread(f: Finishes) {
   cableMaterial.transparent = true;
   mesh(new T.TubeGeometry(curve, 160, 0.055, 8, false), cableMaterial, root);
   const signal = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 }, opacity: { value: 1 } },
+    uniforms: {
+      time: { value: 0 },
+      opacity: { value: 1 },
+      warmth: { value: 0 },
+    },
     vertexShader: vertex,
     fragmentShader:
-      "varying vec2 vUv;uniform float time,opacity;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*13.)*.5+.5);gl_FragColor=vec4(c*1.4,beam*.8*opacity);}",
+      "varying vec2 vUv;uniform float time,opacity,warmth;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*13.)*.5+.5);c=mix(c,vec3(1.,.65,.12),warmth);gl_FragColor=vec4(c*2.2,beam*.8*opacity);}",
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -546,6 +550,7 @@ export function createThread(f: Finishes) {
     uniforms: {
       time: { value: 0 },
       opacity: { value: 1 },
+      warmth: { value: 0 },
       path: {
         value: Array.from({ length: 96 }, (_, i) =>
           new T.Vector3().fromArray(curvePoints, i * 3),
@@ -553,14 +558,34 @@ export function createThread(f: Finishes) {
       },
     },
     vertexShader:
-      "attribute vec3 data;uniform float time;uniform vec3 path[96];varying vec3 c;void main(){float t=fract(data.x+time*.035);float id=t*94.;int k=int(id);vec3 p=mix(path[k],path[k+1],fract(id));float a=data.y*6.283+time*.2;p+=vec3(cos(a),sin(a),sin(a*2.))*(.1+data.z*.18);c=mix(vec3(.7,.35,1.),vec3(.4,1.,.95),data.y);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(16./-v.z,.8,2.8);}",
+      "attribute vec3 data;uniform float time,warmth;uniform vec3 path[96];varying vec3 c;void main(){float t=fract(data.x+time*.035);float id=t*94.;int k=int(id);vec3 p=mix(path[k],path[k+1],fract(id));float a=data.y*6.283+time*.2;p+=vec3(cos(a),sin(a),sin(a*2.))*(.1+data.z*.18);c=mix(vec3(.7,.35,1.),vec3(.4,1.,.95),data.y);c=mix(c,vec3(1.,.72,.22),warmth);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(16./-v.z,.8,2.8);}",
     fragmentShader:
       "varying vec3 c;uniform float opacity;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(c,exp(-r*r*22.)*.6*opacity);}",
   });
   root.add(new T.Points(geo, dustMat));
+  const markerMaterial = f.glow("#c0a3ff", 2.6),
+    markers = Array.from({ length: 7 }, (_, i) => {
+      const ring = mesh(
+        new T.TorusGeometry(0.065, 0.022, 8, 20),
+        markerMaterial,
+        root,
+      );
+      ring.userData.path = (i + 0.3) / 7;
+      return ring;
+    });
+  const placeMarkers = () =>
+    markers.forEach((ring) => {
+      ring.position.copy(curve.getPointAt(ring.userData.path));
+      ring.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 0, 1),
+        curve.getTangentAt(ring.userData.path),
+      );
+    });
+  placeMarkers();
   const setDestination = (target: T.Vector3) => {
     curve.points[curve.points.length - 1].copy(target);
     curve.updateArcLengths();
+    placeMarkers();
     root.children.slice(0, 2).forEach((object, index) => {
       const cable = object as T.Mesh;
       cable.geometry.dispose();
@@ -576,7 +601,15 @@ export function createThread(f: Finishes) {
       point.copy(curve.getPointAt(i / 95)),
     );
   };
-  return { root, signal, dustMat, curve, cableMaterial, setDestination };
+  return {
+    root,
+    signal,
+    dustMat,
+    curve,
+    cableMaterial,
+    setDestination,
+    markerMaterial,
+  };
 }
 function cardTexture(index: number) {
   const fact = facts[index],

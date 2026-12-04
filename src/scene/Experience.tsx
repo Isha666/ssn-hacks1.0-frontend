@@ -3,6 +3,7 @@ import type { MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { magicField, weaveEntrance, umbilical } from "./Magic";
 import {
@@ -55,7 +56,6 @@ function Factory({ model, onReady, onFact }: Props) {
     time = useRef(0),
     ready = useRef(false),
     entrance = useRef(0),
-    entranceStart = useRef<number | null>(null),
     inspection = useRef(defaultView()),
     warm = useRef({ progress: -1, frames: 0 }),
     motion = useRef({
@@ -85,6 +85,17 @@ function Factory({ model, onReady, onFact }: Props) {
       weave = weaveEntrance(engine.root),
       intake = umbilical(f.chrome),
       outlet = umbilical(f.chrome);
+    const primary = engine.spiral.children[0] as T.Mesh;
+    const terminals = [
+      primary.geometry.getAttribute("position"),
+      primary.geometry.morphAttributes.position?.[0] ??
+        primary.geometry.getAttribute("position"),
+    ].map((attribute) => {
+      const point = new T.Vector3();
+      for (let i = 0; i < 20; i++)
+        point.add(new T.Vector3().fromBufferAttribute(attribute, i));
+      return point.multiplyScalar(1 / 20);
+    });
     root.add(magic.root, intake.root, outlet.root);
     engine.root.add(weave.root);
     root.add(dust.root, engine.seed);
@@ -125,30 +136,6 @@ function Factory({ model, onReady, onFact }: Props) {
         }),
       ),
     );
-    const debris = new T.InstancedMesh(
-        new T.OctahedronGeometry(1, 0),
-        f.chrome,
-        45,
-      ),
-      dummy = new T.Object3D();
-    for (let i = 0; i < 45; i++) {
-      const a = rand() * 6.28,
-        r = 2 + rand() * 4;
-      dummy.position.set(
-        Math.cos(a) * r,
-        -4.4 + rand() * 0.04,
-        Math.sin(a) * r,
-      );
-      dummy.scale.set(
-        0.04 + rand() * 0.1,
-        0.015 + rand() * 0.04,
-        0.04 + rand() * 0.12,
-      );
-      dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-      dummy.updateMatrix();
-      debris.setMatrixAt(i, dummy.matrix);
-    }
-    root.add(debris);
     const studio = new T.Scene();
     studio.background = new T.Color("#15111e");
     for (const [x, y, z, w, h, color, power] of [
@@ -159,6 +146,7 @@ function Factory({ model, onReady, onFact }: Props) {
       [4, -2, -3, 4, 6, "#a1f4ec", 4],
       [0, -4, 4, 8, 1, "#6b3acc", 3],
       [0, 2, 7, 1, 9, "#ffffff", 6],
+      [1, 3, 8, 10, 8, "#fff5dc", 2.8],
     ] as const) {
       const box = new T.Mesh(
         new T.PlaneGeometry(w, h),
@@ -177,6 +165,8 @@ function Factory({ model, onReady, onFact }: Props) {
     disposeTree(studio);
     const composer = new EffectComposer(gl);
     composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.16, 0.35, 1.6);
+    composer.addPass(bloom);
 
     composer.addPass(new OutputPass());
     return {
@@ -190,12 +180,13 @@ function Factory({ model, onReady, onFact }: Props) {
       prize,
       env,
       composer,
+      bloom,
       pendulums,
+      terminals,
       magic,
       weave,
       intake,
       outlet,
-      dummy,
     };
   }, [gl, scene, camera]);
   useEffect(() => {
@@ -205,6 +196,7 @@ function Factory({ model, onReady, onFact }: Props) {
       parts.env.dispose();
       parts.floor.floor.getRenderTarget().dispose();
       parts.composer.dispose();
+      parts.bloom.dispose();
 
       disposeTree(parts.root);
     };
@@ -273,7 +265,10 @@ function Factory({ model, onReady, onFact }: Props) {
       travel = smooth(0.89, 0.975, p),
       scale = phone ? 0.64 : portrait ? 0.86 : 1;
     const { engine, thread, cards, dust, prize } = parts;
-    engine.root.scale.setScalar(scale);
+    const recede = smooth(0.66, 0.84, p);
+    engine.root.scale.setScalar(
+      scale * mix(1, 0.56, recede) * mix(1, portrait ? 0.55 : 0.7, travel),
+    );
     engine.root.position.set(
       mix(phone ? 0.55 : portrait ? 1.5 : 2.45, 0, gather),
       phone
@@ -281,7 +276,17 @@ function Factory({ model, onReady, onFact }: Props) {
         : portrait
           ? mix(-1.2, -0.35, gather)
           : 0,
-      0,
+      -5 * recede,
+    );
+    engine.root.position.x = mix(
+      engine.root.position.x,
+      mix(phone ? 2.1 : 3.8, portrait ? 11.3 : 9.1, travel),
+      recede,
+    );
+    engine.root.position.y = mix(
+      engine.root.position.y,
+      mix(phone ? 1.9 : 1.25, 4.3, travel),
+      recede,
     );
     engine.root.rotation.set(
       0,
@@ -289,48 +294,72 @@ function Factory({ model, onReady, onFact }: Props) {
       (0.07 - Math.sin(p * Math.PI) * 0.12) * (1 - travel),
     );
     if (m.reduced || m.paused || p > 0.035) entrance.current = 2.4;
-    else {
-      entranceStart.current ??= performance.now();
-      entrance.current = Math.min(
-        2.4,
-        (performance.now() - entranceStart.current) / 1000,
-      );
-    }
+    else if (ready.current)
+      entrance.current = Math.min(2.4, entrance.current + dt);
     const formed = smooth(0, 2.4, entrance.current);
     parts.weave.formation.value = formed;
     parts.weave.material.uniforms.formation.value = formed;
     parts.weave.material.uniforms.ratio.value = gl.getPixelRatio();
     parts.weave.root.visible = formed < 1;
+    const wandAngle = formed * Math.PI * 4;
+    parts.weave.wand.position.set(
+      Math.cos(wandAngle) * 2.45,
+      -4.8 + formed * 9.8,
+      Math.sin(wandAngle) * 2.45,
+    );
+    parts.weave.wand.rotation.z = -0.5 + Math.sin(wandAngle) * 0.45;
+    engine.city.cars.visible = formed > 0.58;
     gl.domElement.dataset.formation = formed.toFixed(3);
     engine.root.updateMatrixWorld(true);
+    parts.weave.height.value = engine.root.localToWorld(
+      parts.weave.wand.position.clone(),
+    ).y;
+    engine.city.root.traverse((object) => {
+      if (
+        object instanceof T.Mesh &&
+        object.material instanceof T.ShaderMaterial
+      )
+        object.visible = formed > 0.42;
+    });
     parts.intake.end.value.copy(
       engine.root.localToWorld(new T.Vector3(0, 3.7, 0)),
     );
     parts.intake.start.value
       .copy(parts.intake.end.value)
       .add(new T.Vector3(-4, 8, -1));
-    parts.outlet.start.value.copy(
-      engine.root.localToWorld(new T.Vector3(0, -1.87, 0)),
-    );
+
     parts.outlet.end.value.copy(thread.curve.getPointAt(0));
-    parts.intake.root.visible = c.dissolve < 0.999;
-    parts.outlet.root.visible = c.dissolve < 0.999;
+    parts.outlet.endDirection.value.copy(thread.curve.getTangentAt(0));
+    parts.intake.root.visible = true;
+    parts.outlet.root.visible = true;
+    parts.magic.root.position.x = travel * 14;
     parts.magic.material.uniforms.time.value = t;
     parts.magic.material.uniforms.progress.value = p;
     parts.magic.material.uniforms.ratio.value = gl.getPixelRatio();
+    parts.magic.material.uniforms.pointer.value.set(
+      motion.current.x,
+      -motion.current.y,
+    );
+    parts.magic.material.uniforms.warmth.value = c.prizes;
     engine.spiral.rotation.y = t * 0.025 * (1 - c.dissolve);
     engine.spiral.scale.setScalar(1 - c.dissolve * 0.13);
-    engine.spiral.visible = c.dissolve < 0.999;
+    engine.spiral.visible = true;
     engine.spiral.children.forEach((object, i) => {
       const arm = object as T.Mesh<T.BufferGeometry, T.MeshPhysicalMaterial>;
-      arm.material.opacity = (i === 0 ? 1 : gather) * (1 - c.dissolve);
+      arm.material.opacity = (i === 0 ? 1 : gather) * (1 - c.dissolve * 0.42);
       arm.morphTargetInfluences![0] = gather;
       arm.visible = arm.material.opacity > 0.002;
     });
+    engine.spiral.updateWorldMatrix(true, false);
+    parts.outlet.start.value.copy(
+      (engine.spiral.children[0] as T.Mesh).localToWorld(
+        parts.terminals[0].clone().lerp(parts.terminals[1], gather),
+      ),
+    );
     const conversion = smooth(0.715, 0.785, p);
-    engine.city.root.scale.setScalar(1 - conversion * 0.985);
+    engine.city.root.scale.setScalar(1 - conversion * 0.06);
     engine.casingMaterials.forEach((material) => {
-      material.opacity = 1 - smooth(0.755, 0.835, p);
+      material.opacity = 1 - smooth(0.755, 0.835, p) * 0.16;
     });
     engine.seed.visible = p > 0.715 && p < 0.9;
     engine.seed.scale.setScalar(
@@ -347,11 +376,11 @@ function Factory({ model, onReady, onFact }: Props) {
     engine.ribs.forEach((rib, i) => {
       const a = (i * Math.PI) / 3;
       rib.rotation.set(
-        Math.sin(a) * c.opening * 0.5,
+        Math.sin(a) * c.opening * 0.18,
         0,
-        -Math.cos(a) * c.opening * 0.5,
+        -Math.cos(a) * c.opening * 0.18,
       );
-      rib.visible = c.dissolve < 0.85;
+      rib.visible = true;
     });
     engine.glassParts.forEach((glass, i) => {
       const a = ((i + 0.5) * Math.PI) / 3;
@@ -361,11 +390,11 @@ function Factory({ model, onReady, onFact }: Props) {
         Math.sin(a) * c.opening * 0.7,
       );
       (glass.material as T.MeshPhysicalMaterial).opacity =
-        0.1 * (1 - c.opening);
+        0.1 * (1 - c.opening * 0.3);
     });
     engine.fragments.visible = false;
     engine.city.root.rotation.y = t * 0.055;
-    engine.city.water.uniforms.time.value = 0;
+    engine.city.water.uniforms.time.value = t;
     engine.city.cars.children.forEach((car, i) => {
       const a = t * 0.18 + i * 1.256;
       car.position.set(Math.cos(a), -0.1 + Math.sin(a * 2) * 0.3, Math.sin(a));
@@ -393,8 +422,15 @@ function Factory({ model, onReady, onFact }: Props) {
     const threadReveal = 1;
     thread.root.visible = true;
     thread.cableMaterial.opacity = threadReveal;
+    thread.cableMaterial.emissive.set("#ffc13b");
+    thread.cableMaterial.emissiveIntensity = c.prizes * 0.35;
+    thread.markerMaterial.color
+      .set("#c0a3ff")
+      .lerp(new T.Color("#ffc13b"), c.prizes);
     thread.signal.uniforms.opacity.value = threadReveal;
     thread.signal.uniforms.time.value = t;
+    thread.signal.uniforms.warmth.value = c.prizes;
+    thread.dustMat.uniforms.warmth.value = c.prizes;
     thread.dustMat.uniforms.time.value = t;
     thread.dustMat.uniforms.opacity.value = threadReveal;
     let settling = false;
@@ -469,9 +505,9 @@ function Factory({ model, onReady, onFact }: Props) {
       letter.position.z = 0;
     });
     gl.domElement.dataset.collisions = String(parts.pendulums.collisions);
-    parts.background.material.uniforms.time.value = 0;
+    parts.background.material.uniforms.time.value = t;
     parts.background.material.uniforms.warmth.value = c.prizes;
-    parts.floor.mist.uniforms.time.value = 0;
+    parts.floor.mist.uniforms.time.value = t;
     parts.floor.mist.uniforms.warmth.value = c.prizes;
     // Scroll samples the very same arc-length-parameterized curve used by the wire.
     const anchor = thread.curve.getPointAt(travel),
@@ -508,6 +544,13 @@ function Factory({ model, onReady, onFact }: Props) {
       m.reduced,
     );
     markView(gl, inspection.current);
+    const sourceScreen = engine.root.position.clone().project(camera);
+    gl.domElement.dataset.sourceScreen = `${sourceScreen.x.toFixed(3)},${sourceScreen.y.toFixed(3)}`;
+    gl.domElement.dataset.sourceConnected = String(
+      parts.outlet.root.visible && parts.intake.root.visible,
+    );
+    gl.domElement.dataset.wandVisible = String(parts.weave.root.visible);
+
     gl.domElement.dataset.wireParameter = travel.toFixed(4);
     gl.domElement.dataset.cameraAnchor = anchor
       .toArray()

@@ -304,13 +304,6 @@ export default function App() {
           data-chapter="home"
         >
           <div className="webgl">
-            {!ready && (
-              <div className="geometry-fallback">
-                <i />
-                <i />
-                <i />
-              </div>
-            )}
             {fontsReady && !failed && (
               <SceneBoundary onError={onError}>
                 <Suspense fallback={null}>

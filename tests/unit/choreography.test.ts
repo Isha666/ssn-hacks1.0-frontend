@@ -24,6 +24,17 @@ describe("the continuous factory journey", () => {
       expect(pose.front).toBeCloseTo(1, 6);
     }
   });
+  it("moves the cards vertically along a helix while preserving readable foreground stops", () => {
+    const first = orbitPose(stops.date, 0),
+      above = orbitPose(stops.date, 1),
+      next = orbitPose(stops.duration, 0);
+    expect(above.y - first.y).toBeGreaterThan(1);
+    expect(next.y).toBeLessThan(first.y - 1);
+    for (let i = 0; i < 4; i++)
+      expect(
+        orbitPose(stops.date + (i * (stops.members - stops.date)) / 3, i).y,
+      ).toBeCloseTo(-0.5, 6);
+  });
   it("passes cards behind the structure and reverses without changing their paths", () => {
     const p = stops.date;
     expect(orbitPose(p, 2).z).toBeLessThan(0);

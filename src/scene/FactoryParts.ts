@@ -1,4 +1,6 @@
 import * as T from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import type { Finishes } from "./builders";
@@ -125,22 +127,22 @@ export function prizeMechanism(f: Finishes) {
       mass: number;
     }[] = [];
   const frame = f.chrome.clone();
-  frame.color.set("#d8ac43");
-  frame.roughness = 0.3;
-  frame.envMapIntensity = 0.65;
+  frame.color.set("#c5c2ce");
+  frame.roughness = 0.18;
+  frame.envMapIntensity = 1.05;
   const gold = new T.MeshPhysicalMaterial({
-      color: "#edc44f",
+      color: "#f0dfad",
       metalness: 0.82,
-      roughness: 0.3,
+      roughness: 0.17,
       clearcoat: 1,
-      envMapIntensity: 0.9,
+      envMapIntensity: 1.25,
     }),
     side = new T.MeshStandardMaterial({
-      color: "#735019",
+      color: "#c48a21",
       metalness: 0.9,
       roughness: 0.25,
     }),
-    amber = f.glow("#ffda64", 1.05);
+    amber = f.glow("#ffbf30", 3.0);
   const amount = "₹70,000",
     data = glyphs as Record<
       string,
@@ -168,8 +170,8 @@ export function prizeMechanism(f: Finishes) {
           new T.ExtrudeGeometry(shape, {
             depth: glyph.units * 0.22,
             bevelEnabled: true,
-            bevelThickness: glyph.units * 0.009,
-            bevelSize: glyph.units * 0.006,
+            bevelThickness: glyph.units * 0.025,
+            bevelSize: glyph.units * 0.012,
             bevelSegments: 3,
             steps: 1,
             curveSegments: 10,
@@ -248,7 +250,7 @@ export function prizeMechanism(f: Finishes) {
   );
   mesh(new T.TubeGeometry(arch, 120, 0.16, 12, false), frame, root);
   const topRail = mesh(
-    new T.BoxGeometry(8.8, 0.48, 0.48),
+    new RoundedBoxGeometry(8.8, 0.6, 0.6, 4, 0.12),
     frame,
     root,
     0,
@@ -270,7 +272,7 @@ export function prizeMechanism(f: Finishes) {
     );
     trim.rotation.x = Math.PI / 2;
   }
-  mesh(new T.CylinderGeometry(1.0, 1.0, 0.62, 64), frame, root, 0, 3.65, 0.05);
+  mesh(new T.CylinderGeometry(1.0, 1.0, 0.78, 64), frame, root, 0, 3.65, 0.05);
   const rim = mesh(
     new T.TorusGeometry(1.0, 0.026, 8, 64),
     amber,
@@ -295,6 +297,15 @@ export function prizeMechanism(f: Finishes) {
   baseGlow.rotation.x = Math.PI / 2;
   const laurel = new T.Group();
   root.add(laurel);
+  laurel.scale.set(1.6, 1.3, 1);
+  laurel.position.y = 1.08;
+  const leafFinish = new T.MeshPhysicalMaterial({
+    color: "#d8d2e2",
+    metalness: 0.7,
+    roughness: 0.24,
+    clearcoat: 1,
+    envMapIntensity: 1.1,
+  });
   for (const sign of [-1, 1]) {
     const branch = new T.CatmullRomCurve3([
       new T.Vector3(0, -3.6, 0),
@@ -315,10 +326,9 @@ export function prizeMechanism(f: Finishes) {
         bevelSegments: 2,
         curveSegments: 14,
       });
-      const leaf = mesh(
-        geo,
-        gold,
-        laurel,
+      const leaf = new T.Mesh<T.BufferGeometry>(geo, [leafFinish, side]);
+      laurel.add(leaf);
+      leaf.position.set(
         sign * (0.12 + i * 0.22),
         -3.5 + i * 0.32,
         Math.sin(i) * 0.08,
@@ -332,9 +342,82 @@ export function prizeMechanism(f: Finishes) {
             0.22 * Math.sin((position.getY(j) * Math.PI) / 1.1),
         );
       position.needsUpdate = true;
-      geo.computeVertexNormals();
+      geo.deleteAttribute("normal");
+      geo.deleteAttribute("uv");
+      const smoothLeaf = mergeVertices(geo, 0.0001);
+      smoothLeaf.computeVertexNormals();
+      leaf.geometry = smoothLeaf;
+      geo.dispose();
       leaf.rotation.set(0.12, sign * 0.45, sign * (-0.65 + i * 0.12));
     }
   }
+  // Recessed amber lighting sits inside the silver chassis, rather than tinting it gold.
+  mesh(
+    new T.CylinderGeometry(0.86, 0.86, 0.16, 64),
+    amber,
+    root,
+    0,
+    3.22,
+    0.05,
+  );
+  mesh(new T.CylinderGeometry(0.7, 0.82, 0.12, 48), frame, root, 0, 3.09, 0.05);
+  mesh(
+    new RoundedBoxGeometry(8.5, 0.035, 0.04, 2, 0.015),
+    amber,
+    root,
+    0,
+    1.27,
+    -0.22,
+  );
+  mesh(
+    new T.CylinderGeometry(0.045, 0.045, 8.7, 12),
+    side,
+    root,
+    0,
+    1.27,
+    -0.25,
+  ).rotation.z = Math.PI / 2;
+  for (const x of [-4.95, 4.95]) {
+    mesh(
+      new RoundedBoxGeometry(0.035, 6.5, 0.035, 2, 0.012),
+      amber,
+      root,
+      x,
+      -0.13,
+      0.16,
+    );
+    for (const y of [-3.7, 2.9])
+      mesh(
+        new T.TorusGeometry(0.18, 0.022, 8, 32),
+        amber,
+        root,
+        x,
+        y,
+        0.06,
+      ).rotation.x = Math.PI / 2;
+  }
+  // A visible input socket joins the conduit to the left shoulder.
+  mesh(
+    new T.CylinderGeometry(0.14, 0.14, 0.24, 24),
+    frame,
+    root,
+    -4.95,
+    3.8,
+    0,
+  );
+  mesh(
+    new T.TorusGeometry(0.13, 0.025, 8, 32),
+    amber,
+    root,
+    -4.95,
+    3.93,
+    0,
+  ).rotation.x = Math.PI / 2;
+  const light = new T.PointLight("#ffc94c", 9, 10, 2);
+  light.position.set(0, 0.7, 2);
+  root.add(light);
+  const pedestalLight = new T.PointLight("#ffbb27", 5, 5, 2);
+  pedestalLight.position.set(0, -3.5, 0.5);
+  root.add(pedestalLight);
   return { root, letters, gold, side, colliders };
 }

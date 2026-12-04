@@ -86,6 +86,21 @@ for (const viewport of viewports)
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
       expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
     }
+    await page.waitForFunction(
+      () =>
+        Math.abs(
+          Number(
+            document.querySelector(".stage")?.getAttribute("data-progress"),
+          ) - 0.845,
+        ) < 0.002,
+    );
+    const sceneCanvas = page.locator(".webgl canvas");
+    await expect(sceneCanvas).toHaveAttribute("data-source-connected", "true");
+    const source = (await sceneCanvas.getAttribute("data-source-screen"))!
+      .split(",")
+      .map(Number);
+    expect(Math.abs(source[0])).toBeLessThan(1);
+    expect(Math.abs(source[1])).toBeLessThan(1);
     await page.screenshot({ path: info.outputPath("description.png") });
     await page.getByRole("link", { name: "Prizes", exact: true }).click();
     await expect(page.locator(".stage")).toHaveAttribute(
@@ -239,4 +254,28 @@ test("models can be inspected without stealing page scroll", async ({
       timeout: 15000,
     })
     .toBeGreaterThan(0);
+});
+
+test("fresh load builds with a visible wand and no purple placeholder", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+  const canvas = page.locator(".webgl canvas");
+  await expect(page.locator(".geometry-fallback")).toHaveCount(0);
+  await expect(canvas).toHaveAttribute("data-wand-visible", "true");
+  await page.waitForFunction(
+    () =>
+      Number(
+        document.querySelector(".webgl canvas")?.getAttribute("data-formation"),
+      ) > 0.3,
+  );
+  await page.screenshot({ path: info.outputPath("wand-building.png") });
+
+  await expect(canvas).toHaveAttribute("data-formation", "1.000", {
+    timeout: 8000,
+  });
+  await expect(canvas).toHaveAttribute("data-wand-visible", "false");
 });
