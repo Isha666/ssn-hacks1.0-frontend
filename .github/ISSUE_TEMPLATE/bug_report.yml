@@ -1,0 +1,17 @@
+name: Bug report
+description: Report an issue with the frontend
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and reproduction steps
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Browser, device and viewport
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result and visual evidence

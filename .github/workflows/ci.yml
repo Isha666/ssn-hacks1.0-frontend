@@ -1,0 +1,49 @@
+name: Pull request checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: PR checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Validate repository and detect frontend
+        id: scope
+        run: node scripts/check-repository.mjs
+      - name: Report documentation-only mode
+        if: steps.scope.outputs.frontend == 'false'
+        run: echo 'Documentation checks passed. No frontend source or build is included yet.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.scope.outputs.frontend == 'true'
+      - name: Install frontend dependencies
+        if: steps.scope.outputs.frontend == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Check frontend
+        if: steps.scope.outputs.frontend == 'true'
+        run: |
+          pnpm lint
+          pnpm format:check
+          pnpm typecheck
+          pnpm test:ci
+          pnpm build
+      - name: Browser acceptance checks
+        if: steps.scope.outputs.frontend == 'true'
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e
