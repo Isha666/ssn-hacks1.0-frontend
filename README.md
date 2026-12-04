@@ -16,6 +16,9 @@ Open the Local URL printed by Vite. Native scroll unfolds the cage and moves thr
 ## Implemented
 
 - One persistent React Three Fiber scene, optional and loaded separately from the readable HTML.
+- A quick particle-woven entrance, scroll-driven rising motes and a physically connected cable whose path also guides the travel camera.
+- Drag/orbit, Shift-drag/pan, pinch/modified-wheel zoom, keyboard inspection and compact zoom/reset/touch controls.
+- Yellow-gold prize numerals suspended in a fixed-step pendulum/contact simulation. Lighting remains steady, with bloom and pulsing disabled.
 - Procedural chrome ribbons, visible suspension and cage joints, six glass segments, a terraced palace/city, instanced trees/windows, waterfalls and flying vehicles.
 - Deterministic reversible cage opening and seeded fragments driven by GSAP ScrollTrigger.
 - Four real 3D cards, individual live specimens, shader clouds, metallic frames and matching semantic HTML fact controls.

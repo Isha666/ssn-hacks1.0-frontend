@@ -1472,3 +1472,98 @@ a:focus-visible {
     bottom: 12%;
   }
 }
+
+.scene-controls {
+  position: absolute;
+  right: 28px;
+  bottom: 76px;
+  z-index: 14;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid #c5ace63b;
+  border-radius: 28px;
+  background: #0d0c1ccc;
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+.scene-controls button {
+  border: 0;
+  background: transparent;
+  color: #e8ddf6;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 22px;
+  font:
+    500 15px "Space Grotesk",
+    sans-serif;
+  cursor: pointer;
+}
+.scene-controls button:hover,
+.scene-controls button[aria-pressed="true"] {
+  background: #baa1da26;
+}
+.scene-controls button:last-child {
+  padding: 0 12px;
+}
+.webgl canvas:focus-visible {
+  outline: 2px solid #c7acec;
+  outline-offset: -4px;
+}
+@media (max-width: 650px) {
+  .scene-controls {
+    right: 16px;
+    bottom: 94px;
+    transform: scale(0.9);
+    transform-origin: right bottom;
+  }
+  .scene-controls button {
+    min-width: 36px;
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
+}
+@media (max-width: 650px) {
+  .scene-controls {
+    left: 14px;
+    right: auto;
+    bottom: 10px;
+    transform: none;
+    gap: 2px;
+    padding: 4px;
+  }
+  .scene-controls button {
+    min-width: 30px;
+    min-height: 34px;
+    font-size: 15px;
+  }
+  .scene-controls button:last-child {
+    font-size: 0;
+    padding: 0;
+    min-width: 32px;
+  }
+  .scene-controls button:last-child::after {
+    content: "◉";
+    font-size: 16px;
+  }
+  .stage-footer {
+    bottom: 14px;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+  .stage-footer .motion-toggle {
+    pointer-events: auto;
+  }
+  .scroll-note {
+    display: none;
+  }
+}
+.no-webgl .scene-controls {
+  display: none;
+}

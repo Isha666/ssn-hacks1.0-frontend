@@ -13,6 +13,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { event, facts } from "./content/event";
 import { cardPhase, chapter, stops } from "./motion/choreography";
+import { defaultView } from "./scene/SceneInput";
 import type { MotionModel } from "./scene/Experience";
 const Experience = lazy(() => import("./scene/Experience"));
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -69,6 +70,7 @@ export default function App() {
     paused: reduced,
     reduced,
     visible: true,
+    view: defaultView(),
   });
   const wake = useCallback(
     () => window.dispatchEvent(new Event("scene-invalidate")),
@@ -301,7 +303,7 @@ export default function App() {
           data-progress="0"
           data-chapter="home"
         >
-          <div className="webgl" aria-hidden="true">
+          <div className="webgl">
             {!ready && (
               <div className="geometry-fallback">
                 <i />
@@ -343,25 +345,6 @@ export default function App() {
               Enter the experience
             </a>
           </section>
-          <div className="hero-callouts" aria-hidden="true">
-            <div>
-              <strong>24</strong>
-              <span>HOURS</span>
-            </div>
-            <div>
-              <strong>30</strong>
-              <span>
-                FINALIST
-                <br />
-                TEAMS
-              </span>
-            </div>
-            <div>
-              <span>UP TO</span>
-              <strong>4</strong>
-              <span>MEMBERS</span>
-            </div>
-          </div>
           <section
             className="about-ui"
             ref={about}
@@ -489,6 +472,53 @@ export default function App() {
               The reward
             </a>
           </aside>
+          <div className="scene-controls" aria-label="3D model controls">
+            <button
+              aria-label="Zoom in"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("scene-view", { detail: { type: "in" } }),
+                )
+              }
+            >
+              ＋
+            </button>
+            <button
+              aria-label="Zoom out"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("scene-view", { detail: { type: "out" } }),
+                )
+              }
+            >
+              −
+            </button>
+            <button
+              aria-label="Reset model view"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("scene-view", { detail: { type: "reset" } }),
+                )
+              }
+            >
+              ↺
+            </button>
+            <button
+              aria-label="Inspect models with touch"
+              aria-pressed={model.current.view.inspect}
+              onClick={(e) => {
+                const value = !model.current.view.inspect;
+                e.currentTarget.setAttribute("aria-pressed", String(value));
+                window.dispatchEvent(
+                  new CustomEvent("scene-view", {
+                    detail: { type: "inspect", value },
+                  }),
+                );
+              }}
+            >
+              Inspect
+            </button>
+          </div>
           <div className="stage-footer">
             <span className="scroll-note">
               {section === "home"

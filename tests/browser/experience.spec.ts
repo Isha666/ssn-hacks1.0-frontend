@@ -182,3 +182,61 @@ test("without WebGL, event facts and brochure remain readable", async ({
     page.getByRole("link", { name: "Download PDF", exact: true }),
   ).toBeVisible();
 });
+
+test("models can be inspected without stealing page scroll", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const canvas = page.locator(".webgl canvas");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+  await page.getByRole("button", { name: "Pause motion", exact: true }).click();
+  await page.getByRole("link", { name: "About", exact: true }).click();
+  await page.mouse.move(780, 400);
+  await page.mouse.down();
+  await page.mouse.move(940, 450, { steps: 12 });
+  await page.mouse.up();
+  await expect
+    .poll(async () =>
+      Math.abs(Number(await canvas.getAttribute("data-view-yaw"))),
+    )
+    .toBeGreaterThan(0.5);
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-view-zoom")))
+    .toBeLessThan(0.85);
+  await page.keyboard.down("Shift");
+  await page.mouse.move(800, 400);
+  await page.mouse.down();
+  await page.mouse.move(860, 420, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect
+    .poll(async () => await canvas.getAttribute("data-view-pan"))
+    .not.toBe("0.000,0.000");
+  await page
+    .getByRole("button", { name: "Reset model view", exact: true })
+    .click();
+  await expect(canvas).toHaveAttribute("data-view-yaw", "0.000");
+  await expect(canvas).toHaveAttribute("data-view-zoom", "1.000");
+  const before = Number(
+    await page.locator(".stage").getAttribute("data-progress"),
+  );
+  await page.mouse.move(800, 400);
+  await page.mouse.wheel(0, 300);
+  await expect
+    .poll(async () =>
+      Number(await page.locator(".stage").getAttribute("data-progress")),
+    )
+    .toBeGreaterThan(before + 0.02);
+  await page.getByRole("link", { name: "Prizes", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Resume motion", exact: true })
+    .click();
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-collisions")), {
+      timeout: 15000,
+    })
+    .toBeGreaterThan(0);
+});

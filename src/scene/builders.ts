@@ -351,14 +351,7 @@ export function createEngine(f: Finishes) {
   crownPositions.needsUpdate = true;
   crownGeometry.computeVertexNormals();
   mesh(crownGeometry, f.chrome, root, 0, 3.2, 0);
-  mesh(
-    new T.CylinderGeometry(0.045, 0.045, 2.3, 10),
-    f.chrome,
-    root,
-    0,
-    4.7,
-    0,
-  );
+
   const topLight = mesh(
     new T.CylinderGeometry(0.23, 0.23, 0.025, 32),
     f.glow("#ffdab8", 2),
@@ -530,7 +523,7 @@ export function createThread(f: Finishes) {
     uniforms: { time: { value: 0 }, opacity: { value: 1 } },
     vertexShader: vertex,
     fragmentShader:
-      "varying vec2 vUv;uniform float time,opacity;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);float pulse=pow(max(0.,sin(vUv.x*38.-time*2.8)),18.);vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*13.+time*.2)*.5+.5);gl_FragColor=vec4(c*(1.4+pulse*3.),beam*.8*opacity);}",
+      "varying vec2 vUv;uniform float time,opacity;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*13.)*.5+.5);gl_FragColor=vec4(c*1.4,beam*.8*opacity);}",
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,

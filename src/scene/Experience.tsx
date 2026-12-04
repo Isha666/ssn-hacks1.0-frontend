@@ -4,7 +4,15 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { magicField, weaveEntrance, umbilical } from "./Magic";
+import {
+  attachSceneInput,
+  applyInspection,
+  defaultView,
+  markView,
+} from "./SceneInput";
+import type { ViewInput } from "./SceneInput";
+import { createPendulums, stepPendulums } from "../motion/pendulums";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
   chapter,
@@ -35,6 +43,7 @@ export interface MotionModel {
   paused: boolean;
   reduced: boolean;
   visible: boolean;
+  view: ViewInput;
 }
 interface Props {
   model: MutableRefObject<MotionModel>;
@@ -45,6 +54,9 @@ function Factory({ model, onReady, onFact }: Props) {
   const { gl, scene, camera, size, invalidate } = useThree(),
     time = useRef(0),
     ready = useRef(false),
+    entrance = useRef(0),
+    entranceStart = useRef<number | null>(null),
+    inspection = useRef(defaultView()),
     warm = useRef({ progress: -1, frames: 0 }),
     motion = useRef({
       x: 0,
@@ -67,7 +79,14 @@ function Factory({ model, onReady, onFact }: Props) {
       ),
       background = atmosphere(),
       floor = reflectiveFloor(),
-      prize = prizeMechanism(f);
+      prize = prizeMechanism(f),
+      pendulums = createPendulums(prize.colliders),
+      magic = magicField(),
+      weave = weaveEntrance(engine.root),
+      intake = umbilical(f.chrome),
+      outlet = umbilical(f.chrome);
+    root.add(magic.root, intake.root, outlet.root);
+    engine.root.add(weave.root);
     root.add(dust.root, engine.seed);
     root.add(
       engine.root,
@@ -158,8 +177,7 @@ function Factory({ model, onReady, onFact }: Props) {
     disposeTree(studio);
     const composer = new EffectComposer(gl);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.055, 0.3, 2.6);
-    composer.addPass(bloom);
+
     composer.addPass(new OutputPass());
     return {
       root,
@@ -172,7 +190,11 @@ function Factory({ model, onReady, onFact }: Props) {
       prize,
       env,
       composer,
-      bloom,
+      pendulums,
+      magic,
+      weave,
+      intake,
+      outlet,
       dummy,
     };
   }, [gl, scene, camera]);
@@ -183,7 +205,7 @@ function Factory({ model, onReady, onFact }: Props) {
       parts.env.dispose();
       parts.floor.floor.getRenderTarget().dispose();
       parts.composer.dispose();
-      parts.bloom.dispose();
+
       disposeTree(parts.root);
     };
   }, [parts, scene]);
@@ -211,6 +233,10 @@ function Factory({ model, onReady, onFact }: Props) {
     attribute.needsUpdate = true;
     invalidate();
   }, [parts, size, gl, invalidate]);
+  useEffect(
+    () => attachSceneInput(gl.domElement, model.current.view, invalidate),
+    [gl, model, invalidate],
+  );
   useEffect(() => {
     const wake = () => invalidate();
     window.addEventListener("scene-invalidate", wake);
@@ -259,10 +285,39 @@ function Factory({ model, onReady, onFact }: Props) {
     );
     engine.root.rotation.set(
       0,
-      mix(0.15 + gather * 0.7, 0, smooth(0.68, 0.8, p)) +
-        motion.current.x * 0.04,
+      mix(0.15 + gather * 0.7, 0, smooth(0.68, 0.8, p)),
       (0.07 - Math.sin(p * Math.PI) * 0.12) * (1 - travel),
     );
+    if (m.reduced || m.paused || p > 0.035) entrance.current = 2.4;
+    else {
+      entranceStart.current ??= performance.now();
+      entrance.current = Math.min(
+        2.4,
+        (performance.now() - entranceStart.current) / 1000,
+      );
+    }
+    const formed = smooth(0, 2.4, entrance.current);
+    parts.weave.formation.value = formed;
+    parts.weave.material.uniforms.formation.value = formed;
+    parts.weave.material.uniforms.ratio.value = gl.getPixelRatio();
+    parts.weave.root.visible = formed < 1;
+    gl.domElement.dataset.formation = formed.toFixed(3);
+    engine.root.updateMatrixWorld(true);
+    parts.intake.end.value.copy(
+      engine.root.localToWorld(new T.Vector3(0, 3.7, 0)),
+    );
+    parts.intake.start.value
+      .copy(parts.intake.end.value)
+      .add(new T.Vector3(-4, 8, -1));
+    parts.outlet.start.value.copy(
+      engine.root.localToWorld(new T.Vector3(0, -1.87, 0)),
+    );
+    parts.outlet.end.value.copy(thread.curve.getPointAt(0));
+    parts.intake.root.visible = c.dissolve < 0.999;
+    parts.outlet.root.visible = c.dissolve < 0.999;
+    parts.magic.material.uniforms.time.value = t;
+    parts.magic.material.uniforms.progress.value = p;
+    parts.magic.material.uniforms.ratio.value = gl.getPixelRatio();
     engine.spiral.rotation.y = t * 0.025 * (1 - c.dissolve);
     engine.spiral.scale.setScalar(1 - c.dissolve * 0.13);
     engine.spiral.visible = c.dissolve < 0.999;
@@ -310,7 +365,7 @@ function Factory({ model, onReady, onFact }: Props) {
     });
     engine.fragments.visible = false;
     engine.city.root.rotation.y = t * 0.055;
-    engine.city.water.uniforms.time.value = t;
+    engine.city.water.uniforms.time.value = 0;
     engine.city.cars.children.forEach((car, i) => {
       const a = t * 0.18 + i * 1.256;
       car.position.set(Math.cos(a), -0.1 + Math.sin(a * 2) * 0.3, Math.sin(a));
@@ -318,6 +373,7 @@ function Factory({ model, onReady, onFact }: Props) {
     });
     dust.root.visible = p > 0.08 && p < 0.98;
     dust.material.uniforms.time.value = t;
+    dust.material.uniforms.scroll.value = p;
     dust.material.uniforms.ratio.value = gl.getPixelRatio();
     dust.material.uniforms.spread.value = smooth(0.7, 0.79, p);
     dust.material.uniforms.gather.value = smooth(0.79, 0.9, p);
@@ -332,10 +388,10 @@ function Factory({ model, onReady, onFact }: Props) {
       engine.root.rotation.z * (1 - dustGather),
     );
     dust.material.uniforms.opacity.value =
-      (0.03 + Math.sin(c.dissolve * Math.PI) * 0.35) *
+      (0.2 + Math.sin(c.dissolve * Math.PI) * 0.2) *
       (1 - smooth(0.92, 0.99, p));
-    const threadReveal = smooth(0.8, 0.9, p);
-    thread.root.visible = p > 0.71;
+    const threadReveal = 1;
+    thread.root.visible = true;
     thread.cableMaterial.opacity = threadReveal;
     thread.signal.uniforms.opacity.value = threadReveal;
     thread.signal.uniforms.time.value = t;
@@ -398,36 +454,65 @@ function Factory({ model, onReady, onFact }: Props) {
         t * 0.15 + i * 0.3,
         Math.sin(t * 0.2 + i) * 0.08,
       );
-      card.nebula.uniforms.time.value = t;
+      card.nebula.uniforms.time.value = 0;
     });
     prize.root.visible = travel > 0.005;
     prize.root.scale.setScalar(phone ? 0.48 : portrait ? 0.65 : 0.88);
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
     prize.root.rotation.y = -0.18;
+    if (prize.root.visible && !m.paused && !m.reduced)
+      stepPendulums(parts.pendulums, dt);
     prize.letters.forEach((letter, i) => {
-      letter.rotation.x =
-        (m.reduced ? 0 : Math.sin(t * 0.55 + i * 0.45) * 0.045) +
-        (1 - travel) * 0.4;
-      letter.position.z = Math.sin(i * 1.9) * (1 - travel) * 1.6;
+      letter.rotation.z = m.reduced ? 0 : parts.pendulums.bodies[i].angle;
+      letter.rotation.x = (1 - travel) * 0.4;
+      letter.position.z = 0;
     });
-    parts.background.material.uniforms.time.value = t;
+    gl.domElement.dataset.collisions = String(parts.pendulums.collisions);
+    parts.background.material.uniforms.time.value = 0;
     parts.background.material.uniforms.warmth.value = c.prizes;
-    parts.floor.mist.uniforms.time.value = t;
+    parts.floor.mist.uniforms.time.value = 0;
     parts.floor.mist.uniforms.warmth.value = c.prizes;
-    const cameraX =
-        travel * 14 +
-        Math.sin(p * 5.3) * 0.6 * (1 - travel) +
-        motion.current.x * 0.12,
-      cameraY =
-        mix(mix(phone ? 4.5 : 6.0, 1.2, gather), 1.3, travel) +
-        Math.sin(p * Math.PI) * 0.15;
+    // Scroll samples the very same arc-length-parameterized curve used by the wire.
+    const anchor = thread.curve.getPointAt(travel),
+      start = thread.curve.getPointAt(0),
+      finish = thread.curve.getPointAt(1);
+    const finalX = (portrait ? 14 : 14) - finish.x;
     camera.position.set(
-      cameraX,
-      cameraY - (phone ? 0 : motion.current.y * 0.08),
-      mix(15.5 - Math.sin(p * Math.PI) * 1.5, 14.5, travel),
+      anchor.x + mix(0, finalX, travel),
+      anchor.y +
+        mix(
+          mix(phone ? 4.5 : 6, 1.2, gather) - start.y,
+          1.3 - finish.y,
+          travel,
+        ),
+      anchor.z +
+        mix(15.5 - Math.sin(p * Math.PI) * 1.5, 14.5 - finish.z, travel),
     );
-    camera.lookAt(travel * 14, phone ? -0.25 : 0.2, 0);
+    const aim = new T.Vector3(
+      anchor.x + mix(0, finalX, travel),
+      anchor.y +
+        mix(
+          (phone ? -0.25 : 0.2) - start.y,
+          (phone ? -0.25 : 0.2) - finish.y,
+          travel,
+        ),
+      anchor.z * (1 - travel),
+    );
+    const inspecting = applyInspection(
+      camera,
+      aim,
+      m.view,
+      inspection.current,
+      dt,
+      m.reduced,
+    );
+    markView(gl, inspection.current);
+    gl.domElement.dataset.wireParameter = travel.toFixed(4);
+    gl.domElement.dataset.cameraAnchor = anchor
+      .toArray()
+      .map((v) => v.toFixed(3))
+      .join(",");
     if (Math.abs(warm.current.progress - p) > 0.00001) {
       warm.current.progress = p;
       warm.current.frames = 3;
@@ -441,7 +526,13 @@ function Factory({ model, onReady, onFact }: Props) {
       ready.current = true;
       onReady();
     }
-    if (m.visible && !m.reduced && (!m.paused || settling)) state.invalidate();
+    if (inspecting && m.visible) state.invalidate();
+    if (
+      m.visible &&
+      !m.reduced &&
+      (!m.paused || settling || inspecting || formed < 1)
+    )
+      state.invalidate();
   }, 1);
   return (
     <>
