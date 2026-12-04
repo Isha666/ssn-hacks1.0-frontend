@@ -40,6 +40,10 @@ for (const viewport of viewports)
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
       expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
     }
+    await expect(page.locator(".webgl canvas")).toHaveAttribute(
+      "data-card-text-clear",
+      "true",
+    );
     await page.screenshot({ path: info.outputPath("hero.png") });
     await page.getByRole("link", { name: "About", exact: true }).click();
     await expect(page.locator(".stage")).toHaveAttribute(
@@ -370,7 +374,7 @@ test("helix descent leads into an early coin transition and a staged prize assem
   await expect
     .poll(async () => Number(await canvas.getAttribute("data-scene-warmth")))
     .toBeGreaterThan(0.5);
-  await expect(canvas).toHaveAttribute("data-coins-visible", "true");
+  await expect(canvas).toHaveAttribute("data-coins-visible", "false");
   await scroll(0.945);
   await expect
     .poll(async () => Number(await canvas.getAttribute("data-prize-opened")))
@@ -378,6 +382,7 @@ test("helix descent leads into an early coin transition and a staged prize assem
   await expect(canvas).toHaveAttribute("data-prize-assembled", "false");
   await page.screenshot({ path: info.outputPath("prize-opening.png") });
   await scroll(0.96);
+  await expect(canvas).toHaveAttribute("data-coins-visible", "true");
   await expect
     .poll(async () => Number(await canvas.getAttribute("data-prize-drop")))
     .toBeLessThan(8);
@@ -386,4 +391,69 @@ test("helix descent leads into an early coin transition and a staged prize assem
   await scroll(0.99);
   await expect(canvas).toHaveAttribute("data-prize-assembled", "true");
   await page.screenshot({ path: info.outputPath("prize-assembled.png") });
+});
+
+test("coin flow follows the cursor after emerging from the pedestal", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+  await page.getByRole("link", { name: "Prizes", exact: true }).click();
+  const canvas = page.locator(".webgl canvas");
+  await expect(canvas).toHaveAttribute("data-coins-visible", "true");
+  await page.mouse.move(700, 350);
+  const before = await canvas.getAttribute("data-coin-pointer");
+  await page.mouse.move(1040, 500, { steps: 10 });
+  await expect
+    .poll(async () => canvas.getAttribute("data-coin-pointer"))
+    .not.toBe(before);
+});
+
+test("brochure entry reuses warmed shaders without requesting the PDF", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(".pdf")) requests.push(request.url());
+  });
+  await page.goto("/");
+  await expect(page.locator(".webgl canvas")).toHaveAttribute(
+    "data-shaders-ready",
+    "true",
+    { timeout: 60000 },
+  );
+  await page.getByRole("button", { name: "Pause motion", exact: true }).click();
+  const scroll = async (p: number) => {
+    await page.evaluate((value) => {
+      const node = document.querySelector(".journey") as HTMLElement;
+      scrollTo({
+        top: (node.offsetHeight - innerHeight) * value,
+        behavior: "instant",
+      });
+    }, p);
+    await page.waitForFunction(
+      (value) =>
+        Math.abs(
+          Number(
+            document.querySelector(".stage")?.getAttribute("data-progress"),
+          ) - value,
+        ) < 0.002,
+      p,
+    );
+  };
+  await scroll(0.62);
+  const count = await page
+    .locator(".webgl canvas")
+    .getAttribute("data-shader-programs");
+  await scroll(0.845);
+  await expect(page.locator(".webgl canvas")).toHaveAttribute(
+    "data-shader-programs",
+    count!,
+  );
+  await expect(
+    page.getByRole("button", { name: "View brochure", exact: true }),
+  ).toBeVisible();
+  expect(requests).toEqual([]);
 });

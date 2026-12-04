@@ -12,7 +12,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { event, facts } from "./content/event";
-import { cardPhase, chapter, stops } from "./motion/choreography";
+import { cardPhase, chapter, stops, smooth } from "./motion/choreography";
 import { defaultView } from "./scene/SceneInput";
 import type { MotionModel } from "./scene/Experience";
 const Experience = lazy(() => import("./scene/Experience"));
@@ -183,6 +183,7 @@ export default function App() {
         el.style.setProperty("--about", String(c.about));
         el.style.setProperty("--prizes", String(c.prizes));
         el.style.setProperty("--description", String(c.description));
+        el.style.setProperty("--folio-open", String(smooth(0.775, 0.845, p)));
         el.style.setProperty("--cards", String(c.cards));
         el.style.setProperty("--progress", String(p));
         el.style.setProperty("--intro-y", `${-40 * (1 - c.hero)}px`);
@@ -395,9 +396,31 @@ export default function App() {
               </p>
             </div>
             <div className="brochure-actions" ref={brochure}>
-              <button className="pill" onClick={() => open("brochure")}>
-                View brochure
-              </button>
+              <div className="folio-shell">
+                <span className="folio-object" aria-hidden="true">
+                  <span className="folio-back" />
+                  <span className="folio-pages" />
+                  <span className="folio-cover">
+                    <span>SSN HACKS 1.0</span>
+                    <strong>
+                      THE
+                      <br />
+                      BROCHURE
+                    </strong>
+                    <i>9–10 JAN 2027</i>
+                  </span>
+                  <span className="folio-binding" />
+                </span>
+                <button
+                  className="folio-button"
+                  aria-label="View brochure"
+                  onClick={() => open("brochure")}
+                >
+                  <span className="folio-open-label">
+                    View brochure <span aria-hidden="true">↗</span>
+                  </span>
+                </button>
+              </div>
               <a
                 className="pill outline download"
                 href={event.brochureUrl!}

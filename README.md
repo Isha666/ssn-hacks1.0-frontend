@@ -18,12 +18,14 @@ Open the Local URL printed by Vite. Native scroll unfolds the cage and moves thr
 - One persistent React Three Fiber scene, optional and loaded separately from the readable HTML.
 - A visible wand-led particle entrance, layered rising motes and curved wakes, cursor-reactive background magic, and a cable drawn progressively by scroll whose path also guides the travel camera. The glass globe remains visible behind the description after the helix dissolves into particles. Hero text arrives only after the structure forms.
 - Drag/orbit, Shift-drag/pan, pinch/modified-wheel zoom, keyboard inspection and compact zoom/reset/touch controls.
-- A silver prize chassis with opening pedestal lids, staggered falling champagne/yellow numerals, recessed amber lighting and a fixed-step pendulum/contact simulation. The approach gradually warms before arrival, with instanced minted rupee coins replacing most background particles. Lights remain steady; bloom is disabled and softer reflections prevent harsh highlights.
+- A silver prize chassis with opening pedestal lids, staggered falling champagne/yellow numerals, recessed amber lighting and a fixed-step pendulum/contact simulation. The approach gradually warms before arrival, with instanced minted rupee coins emerging from the pedestal and following the cursor into orbit. Silver numeral faces have warm copper edges. Lights remain steady; bloom is disabled and softer reflections prevent harsh highlights.
 - Procedural chrome ribbons, visible suspension and cage joints, six glass segments, a terraced palace/city, instanced trees/windows, waterfalls and flying vehicles.
 - Deterministic reversible helix erosion, particle handoff and progressively drawn conduit driven by GSAP ScrollTrigger.
 - Scroll-synchronized helix rotation and descending camera travel, continuous axial end connections, a tiered chandelier crown and crystal details.
 - Four real 3D cards following a pitched helical path, individual live specimens, shader clouds, metallic frames and matching semantic HTML fact controls.
-- Stationary brochure controls, the supplied sponsorship PDF, keyboard focus handling and a registration-information dialog.
+- An opening brochure folio with stationary controls, the supplied sponsorship PDF, keyboard focus handling and a registration-information dialog.
+- Reversible portal membranes at section boundaries, with gentle conduit deformation and a matching camera anchor.
+- A fixed light count, upfront shader/texture/geometry warm-up, and measured card ink bounds.
 - Self-hosted fonts, shared materials, batched architecture, capped pixel ratio and paused/offscreen rendering suspension.
 
 Hero, the orbital About journey, the description/brochure handoff and the connected prize mechanism are implemented. Tracks, timeline, registration form, real payment and deployment remain outside this implementation. The registration control announces that details are pending and collects no data.

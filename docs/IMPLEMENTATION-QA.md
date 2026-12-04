@@ -26,13 +26,13 @@ The source recording was reviewed as video frames, and the earlier approved prot
 
 ## Performance scope
 
-The shared spatial runtime is approximately 255 KB gzip and scene code approximately 17.5 KB gzip. Two self-hosted WOFF2 fonts total 110 KB. The optional 4.7 MB sponsorship PDF is excluded from initial loading. Shared geometry/materials, instancing, a 768 × 512 reflection target, GPU particles and demand rendering constrain cost.
+The shared spatial runtime is approximately 255 KB gzip and scene code approximately 19.5 KB gzip. Two self-hosted WOFF2 fonts total 110 KB. The optional 4.7 MB sponsorship PDF is excluded from initial loading. Shared geometry/materials, instancing, a 768 × 512 reflection target, GPU particles and demand rendering constrain cost.
 
 Local production rendering was checked through Chromium's ANGLE Metal renderer on Apple M5; CI defaults to software WebGL. These are browser and representative layout checks, not physical-mobile frame-rate guarantees or a claim of matching an offline rendered image pixel for pixel. Reduced-motion and WebGL fallback preserve the information and actions.
 
 The revised motion checks additionally verify numeric contact transfer, fixed-step frame-rate agreement, damping without drive, drag/pan/zoom/reset, native wheel scrolling and runtime contacts in the actual prize mechanism.
 
-The updated browser suite has 16 checks, including a first-load wand capture with no geometry placeholder and an onscreen, connected source at the description stage in every viewport. The prize contact simulation and inspection controls remain covered.
+The updated browser suite has 18 checks, including a first-load wand capture with no geometry placeholder and an onscreen, connected source at the description stage in every viewport. The prize contact simulation and inspection controls remain covered.
 
 ## Scroll-built path and background sequence
 
@@ -43,3 +43,19 @@ Background phases: rising motes and wakes during assembly; broad rotating partic
 The prize coin field uses 24 phone / 42 desktop instances, sharing cylinder, rim and embossed-rupee geometry across three draws. It stops updating while hidden. Coin depth and softly reflective materials preserve the restrained lighting; no bloom or brightness pulses are introduced.
 
 The travel camera settles into the prize framing by progress 0.935, before the pedestal opening completes and the falling numerals become visible. The pedestal petals retract into the base as the laurel opens. Phone foreground cards retain the same descent offset as the camera rather than overriding it during layout.
+
+## Card ink bounds and cold-scroll warm-up
+
+The four canvas card faces place value, unit and detail rows from measured `actualBoundingBoxAscent` / `actualBoundingBoxDescent`, with explicit gaps and a wrapped description region. Card artwork occupies the upper-right area. The browser suite verifies the measured bounds as well as capturing each foreground layout.
+
+The prize's lights now live in the always-present lighting group. Revealing the prize therefore does not change the shader light count and trigger recompilation across the scene. Shader compilation, canvas texture upload and a small offscreen draw of later-revealed objects happen during initial assembly; the already-visible chandelier is excluded from that extra draw. Font fitting uses a direct measured scale rather than measuring every intermediate point size. The PDF is not requested while scrolling. A cold Chromium/Metal profile on this machine held 69 shader programs across all sampled scroll stops; the brochure sample had a maximum frame interval of about 34 ms. These are local observations, not physical-device frame-rate guarantees.
+
+## Section boundaries and currency source
+
+Three scroll-reversible portal membranes provide a frontal About threshold, a tilted horizontal brochure threshold, and a sideways amber prize threshold. Their shallow grid deformation and tunnel ribs are driven by crossing progress, not flashing brightness. The conduit warps gently during crossings; its camera anchor receives the same deformation. Reduced motion disables the portal surfaces and that deformation.
+
+Coins now emerge from the pedestal during its opening rather than appearing as an unrelated background field. Delayed groups rise into orbit; leading coins follow a camera-projected cursor target with damping while the others remain around the stand. The prize numerals use silvery faces and warm copper edges. The atmosphere transitions across the whole canvas into dark gold, yellow and orange.
+
+After reducing the warm-up work, the same local cold profile completed load plus the opening in about 7.4 seconds. That is a measured local startup, not a network or hardware guarantee. No PDF was fetched and no shader programs were added from the fact cards through the prize samples.
+
+Decorative scene objects no longer participate in pointer raycasts; only the fact-card subtrees do. Mobile/browser-chrome resize no longer rebuilds an unused 5,000–9,500-point CPU path array, and the master cable geometry is rebuilt only if its actual endpoint changes. Production viewport checks can be run with `E2E_PRODUCTION=1`; local timing runs disable trace recording to avoid recording overhead.

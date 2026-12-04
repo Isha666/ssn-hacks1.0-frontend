@@ -596,6 +596,20 @@ export function createThread(f: Finishes) {
   ]);
   const cableMaterial = f.chrome.clone();
   cableMaterial.transparent = true;
+  const barrierWarp = { value: 0 };
+  const warpGLSL =
+    "transformed.x+=sin(uv.x*42.)*barrierWarp*sin(uv.x*3.141593);transformed.y+=cos(uv.x*34.)*barrierWarp*.3*sin(uv.x*3.141593);";
+  cableMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.barrierWarp = barrierWarp;
+    shader.vertexShader =
+      "uniform float barrierWarp;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n" + warpGLSL,
+      );
+  };
+  cableMaterial.customProgramCacheKey = () => "barrier-conduit";
+
   mesh(new T.TubeGeometry(curve, 160, 0.055, 8, false), cableMaterial, root);
   const signal = new T.ShaderMaterial({
     uniforms: {
@@ -603,8 +617,9 @@ export function createThread(f: Finishes) {
       opacity: { value: 1 },
       warmth: { value: 0 },
       drawHead: { value: 0 },
+      barrierWarp,
     },
-    vertexShader: vertex,
+    vertexShader: `uniform float barrierWarp;varying vec2 vUv;void main(){vUv=uv;vec3 transformed=position;${warpGLSL}gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}`,
     fragmentShader:
       "varying vec2 vUv;uniform float time,opacity,warmth;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*13.)*.5+.5);c=mix(c,vec3(1.,.65,.12),warmth);gl_FragColor=vec4(c*1.0,beam*.8*opacity);}",
     transparent: true,
@@ -663,6 +678,7 @@ export function createThread(f: Finishes) {
     });
   placeMarkers();
   const setDestination = (target: T.Vector3) => {
+    if (curve.points.at(-1)!.equals(target)) return;
     curve.points[curve.points.length - 1].copy(target);
     curve.updateArcLengths();
     placeMarkers();
@@ -709,6 +725,15 @@ export function createThread(f: Finishes) {
     setDestination,
     markerMaterial,
     setReveal,
+    barrierWarp,
+    pointAt: (u: number) => {
+      const point = curve.getPointAt(u),
+        t = curve.getUtoTmapping(u, 0);
+      point.x += Math.sin(t * 42) * barrierWarp.value * Math.sin(t * Math.PI);
+      point.y +=
+        Math.cos(t * 34) * barrierWarp.value * 0.3 * Math.sin(t * Math.PI);
+      return point;
+    },
   };
 }
 function cardTexture(index: number) {
@@ -721,26 +746,67 @@ function cardTexture(index: number) {
   c.fillStyle = "#ede5ff";
   c.font = "500 30px Space";
   c.fillText(fact.eyebrow, 70, 78);
-  c.font = `700 ${index === 0 ? 178 : 270}px Syne`;
-  c.fillText(fact.value, 65, index === 0 ? 454 : 492);
-  c.font = "600 60px Space";
-  c.fillText(fact.unit, 76, 555);
-  c.fillStyle = "#c6bddb";
-  c.font = "400 54px Space";
-  const words = fact.description.split(" ");
-  let line = "",
-    row = 0;
-  for (const word of words) {
-    const next = line ? line + " " + word : word;
-    if (c.measureText(next).width > 1000) {
-      c.fillText(line, 76, 626 + row * 60);
+  // Place actual ink bounds, not font baselines: Syne has a deep numeric descent.
+  const ink = (
+    text: string,
+    top: number,
+    size: number,
+    weight: number,
+    maxWidth: number,
+    maxHeight: number,
+  ) => {
+    c.font = `${weight} ${size}px ${weight === 700 ? "Syne" : "Space"}`;
+    let measure = c.measureText(text);
+    const ratio = Math.min(
+      1,
+      maxWidth / Math.max(1, measure.width),
+      maxHeight /
+        Math.max(
+          1,
+          measure.actualBoundingBoxAscent + measure.actualBoundingBoxDescent,
+        ),
+    );
+    size = Math.max(20, Math.floor(size * ratio));
+    c.font = `${weight} ${size}px ${weight === 700 ? "Syne" : "Space"}`;
+    measure = c.measureText(text);
+    const baseline = top + measure.actualBoundingBoxAscent;
+    c.fillText(text, 72, baseline);
+    return {
+      top: baseline - measure.actualBoundingBoxAscent,
+      bottom: baseline + measure.actualBoundingBoxDescent,
+    };
+  };
+  const valueBounds = ink(
+    fact.value,
+    340,
+    index === 0 ? 178 : 270,
+    700,
+    1040,
+    180,
+  );
+  const unitBounds = ink(fact.unit, 550, 46, 600, 1040, 47);
+  c.fillStyle = "#d3c8e2";
+  c.font = "400 44px Space";
+  const lines: string[] = [];
+  let line = "";
+  for (const word of fact.description.split(" ")) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (c.measureText(candidate).width > 1040) {
+      lines.push(line);
       line = word;
-      row++;
-    } else line = next;
+    } else line = candidate;
   }
-  c.fillText(line, 76, 626 + row * 60);
+  if (line) lines.push(line);
+  const detailBounds = lines.map((text, row) =>
+    ink(text, 620 + row * 53, 44, 400, 1040, 46),
+  );
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
+  texture.userData.inkBounds = {
+    value: valueBounds,
+    unit: unitBounds,
+    detail: detailBounds,
+  };
   return texture;
 }
 export function createCard(index: number, f: Finishes) {
@@ -816,8 +882,12 @@ export function createCard(index: number, f: Finishes) {
     0.058,
   );
   text.renderOrder = 0;
+  root.userData.inkBounds = (
+    text.material as T.MeshBasicMaterial
+  ).map!.userData.inkBounds;
   const art = new T.Group();
-  art.position.set(1.1, 0.18, 0.32);
+  art.position.set(1.13, 0.49, 0.32);
+  art.scale.setScalar(0.72);
   root.add(art);
   if (index === 0) {
     for (let j = 0; j < 5; j++) {

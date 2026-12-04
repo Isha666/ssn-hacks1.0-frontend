@@ -20,7 +20,7 @@ export function atmosphere() {
     },
     vertexShader:
       "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}",
-    fragmentShader: `varying vec2 vUv;uniform float time,aspect,warmth;${noiseGLSL}void main(){vec2 p=vUv;float n=fbm(vec3(p*vec2(aspect,1.)*3.,time*.018));vec3 c=vec3(.019,.018,.04);float g=exp(-length((p-vec2(.87,.23))*vec2(2.,1.5))*3.);float h=exp(-length((p-vec2(.1,.1))*vec2(1.5,2.))*3.);c+=mix(vec3(.12,.035,.22),vec3(.2,.08,.025),warmth)*g*(.5+n)+vec3(.015,.12,.13)*h*(.4+n);float cloud=pow(max(0.,n-.3),3.)*.2;c+=vec3(.1,.06,.18)*cloud;gl_FragColor=vec4(c,1.);}`,
+    fragmentShader: `varying vec2 vUv;uniform float time,aspect,warmth;${noiseGLSL}void main(){vec2 p=vUv;float n=fbm(vec3(p*vec2(aspect,1.)*3.,time*.018));vec3 c=mix(vec3(.019,.018,.04),vec3(.055,.026,.008),warmth);float g=exp(-length((p-vec2(.87,.23))*vec2(2.,1.5))*3.);float h=exp(-length((p-vec2(.1,.1))*vec2(1.5,2.))*3.);c+=mix(vec3(.12,.035,.22),vec3(.26,.12,.018),warmth)*g*(.5+n)+mix(vec3(.015,.12,.13),vec3(.19,.085,.015),warmth)*h*(.4+n);float cloud=pow(max(0.,n-.3),3.)*.2;c+=vec3(.1,.06,.18)*cloud;gl_FragColor=vec4(c,1.);}`,
   });
   const root = new T.Mesh(new T.PlaneGeometry(2, 2), material);
   root.frustumCulled = false;
@@ -74,8 +74,7 @@ export function sculptureDust(
     geo = new T.BufferGeometry(),
     positions = new Float32Array(count * 3),
     destinations = new Float32Array(count * 3),
-    data = new Float32Array(count * 3),
-    threadPoints = new Float32Array(count * 3);
+    data = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     const geometry = (spiral.children[i % 3] as T.Mesh).geometry,
       attr =
@@ -92,12 +91,10 @@ export function sculptureDust(
       i * 3,
     );
     data.set([rand(), rand(), rand()], i * 3);
-    curve.getPointAt(i / (count - 1)).toArray(threadPoints, i * 3);
   }
   geo.setAttribute("position", new T.BufferAttribute(positions, 3));
   geo.setAttribute("destination", new T.BufferAttribute(destinations, 3));
   geo.setAttribute("data", new T.BufferAttribute(data, 3));
-  geo.setAttribute("threadPoint", new T.BufferAttribute(threadPoints, 3));
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -114,7 +111,7 @@ export function sculptureDust(
       opacity: { value: 0 },
       ratio: { value: 1 },
     },
-    vertexShader: `attribute vec3 destination,data,threadPoint;uniform float time,spread,gather,ratio,scroll,drawHead;uniform vec3 path[96];varying vec3 c;varying float alpha;void main(){float id=fract(data.x+time*.06)*drawHead*94.;int k=int(id);vec3 target=mix(path[k],path[k+1],fract(id));vec3 p=mix(mix(position,destination,spread),target,gather);float lift=fract(data.z+time*.065+scroll*.8);p+=vec3(sin(data.x*20.+lift*4.)*.4,lift*2.8,cos(data.x*20.+lift*4.)*.4)*smoothstep(.72,1.,data.y)*(1.-gather);p+=vec3(sin(time*.3+data.x*20.),cos(time*.3+data.y*20.),sin(time*.2+data.z*20.))*.12*spread;vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp((10.+data.x*15.)/-v.z,1.,4.)*ratio;c=mix(vec3(.75,.6,.95),vec3(.4,.85,.8),data.y);alpha=.3+data.z*.7;}`,
+    vertexShader: `attribute vec3 destination,data;uniform float time,spread,gather,ratio,scroll,drawHead;uniform vec3 path[96];varying vec3 c;varying float alpha;void main(){float id=fract(data.x+time*.06)*drawHead*94.;int k=int(id);vec3 target=mix(path[k],path[k+1],fract(id));vec3 p=mix(mix(position,destination,spread),target,gather);float lift=fract(data.z+time*.065+scroll*.8);p+=vec3(sin(data.x*20.+lift*4.)*.4,lift*2.8,cos(data.x*20.+lift*4.)*.4)*smoothstep(.72,1.,data.y)*(1.-gather);p+=vec3(sin(time*.3+data.x*20.),cos(time*.3+data.y*20.),sin(time*.2+data.z*20.))*.12*spread;vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp((10.+data.x*15.)/-v.z,1.,4.)*ratio;c=mix(vec3(.75,.6,.95),vec3(.4,.85,.8),data.y);alpha=.3+data.z*.7;}`,
     fragmentShader:
       "varying vec3 c;varying float alpha;uniform float opacity;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(c,exp(-d*d*12.)*alpha*opacity);}",
   });
@@ -135,14 +132,14 @@ export function prizeMechanism(f: Finishes) {
   frame.roughness = 0.3;
   frame.envMapIntensity = 0.65;
   const gold = new T.MeshPhysicalMaterial({
-      color: "#f0dfad",
+      color: "#ddd5df",
       metalness: 0.82,
       roughness: 0.3,
       clearcoat: 1,
       envMapIntensity: 0.65,
     }),
     side = new T.MeshStandardMaterial({
-      color: "#c48a21",
+      color: "#be7932",
       metalness: 0.9,
       roughness: 0.25,
     }),

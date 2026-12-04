@@ -1584,3 +1584,292 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   opacity: 0 !important;
   pointer-events: none;
 }
+/* A hinged folio replaces the loose brochure tether. */
+.brochure-actions::before,
+.brochure-actions::after {
+  display: none;
+}
+.brochure-actions {
+  top: 33%;
+  width: 190px;
+  align-items: center;
+}
+.folio-button {
+  border: 0;
+  background: none;
+  color: #e8dcf3;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 17px;
+  cursor: pointer;
+  pointer-events: auto;
+  font:
+    500 15px Space,
+    sans-serif;
+  perspective: 700px;
+}
+.folio-object {
+  position: relative;
+  display: block;
+  width: 128px;
+  height: 174px;
+  transform-style: preserve-3d;
+  transform: rotateX(7deg) rotateY(-16deg) rotateZ(5deg);
+}
+.folio-back,
+.folio-pages,
+.folio-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px 12px 12px 4px;
+  transform-style: preserve-3d;
+}
+.folio-back {
+  background: #33273e;
+  transform: translateZ(-10px);
+  box-shadow: 12px 20px 35px #0007;
+}
+.folio-pages {
+  inset: 4px 2px 4px 5px;
+  background: repeating-linear-gradient(0deg, #c9c1ce 0 1px, #eee8ef 1px 3px);
+  border-right: 4px solid #f2edf2;
+  transform: translateZ(-5px);
+}
+.folio-cover {
+  background: linear-gradient(140deg, #5c4878, #26223b 70%);
+  border: 1px solid #b9a2ce;
+  transform-origin: left center;
+  transform: rotateY(calc(var(--folio-open, 0) * -24deg));
+  transition: transform 0.25s;
+  box-shadow: inset 4px 0 #9d85b542;
+  padding: 16px 12px;
+  text-align: left;
+}
+.folio-cover > span {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+.folio-cover strong {
+  display: block;
+  font:
+    600 19px/1.1 Syne,
+    sans-serif;
+  margin-top: 27px;
+  letter-spacing: -0.6px;
+}
+.folio-cover i {
+  display: block;
+  font:
+    normal 8px Space,
+    sans-serif;
+  margin-top: 25px;
+  letter-spacing: 0.6px;
+}
+.folio-binding {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #b8a5c4;
+  border-radius: 2px;
+  transform: translateZ(2px);
+}
+.folio-button:hover .folio-cover,
+.folio-button:focus-visible .folio-cover {
+  transform: rotateY(-58deg);
+}
+.folio-open-label {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.brochure-actions > .download {
+  font-size: 13px;
+  min-height: 42px;
+  padding: 10px 20px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .brochure-actions {
+    top: auto;
+    bottom: 14%;
+    left: 6%;
+    right: 6%;
+    width: auto;
+    flex-direction: row;
+    gap: 25px;
+    align-items: flex-end;
+  }
+  .folio-object {
+    width: 76px;
+    height: 106px;
+  }
+  .folio-button {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .folio-cover {
+    padding: 10px 7px;
+  }
+  .folio-cover > span {
+    font-size: 5px;
+    letter-spacing: 0.3px;
+  }
+  .folio-cover strong {
+    font-size: 12px;
+    margin-top: 15px;
+  }
+  .folio-cover i {
+    font-size: 5px;
+    margin-top: 14px;
+  }
+  .brochure-actions > .download {
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 340px) {
+  .brochure-actions {
+    bottom: 11%;
+    gap: 20px;
+  }
+  .folio-button {
+    flex-direction: row;
+    gap: 12px;
+    max-width: 152px;
+  }
+  .folio-object {
+    width: 47px;
+    height: 68px;
+    flex-shrink: 0;
+  }
+  .folio-cover {
+    padding: 6px 4px;
+  }
+  .folio-cover > span {
+    font-size: 3px;
+  }
+  .folio-cover strong {
+    font-size: 7px;
+    margin-top: 9px;
+  }
+  .folio-cover i {
+    font-size: 3px;
+    margin-top: 8px;
+  }
+  .folio-open-label {
+    font-size: 11px;
+    gap: 4px;
+    max-width: 70px;
+  }
+  .brochure-actions > .download {
+    font-size: 11px;
+    padding: 9px 12px;
+    min-height: 38px;
+  }
+}
+@media (max-height: 600px) and (min-aspect-ratio: 1/1) {
+  .brochure-actions {
+    top: 28%;
+    right: 6%;
+    left: auto;
+    width: 145px;
+    gap: 12px;
+  }
+  .folio-object {
+    width: 65px;
+    height: 88px;
+  }
+  .folio-button {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .folio-cover {
+    padding: 8px 5px;
+  }
+  .folio-cover > span {
+    font-size: 4px;
+    letter-spacing: 0;
+  }
+  .folio-cover strong {
+    font-size: 10px;
+    margin-top: 13px;
+  }
+  .folio-cover i {
+    font-size: 4px;
+    margin-top: 13px;
+  }
+  .brochure-actions > .download {
+    font-size: 11px;
+    min-height: 34px;
+    padding: 8px 14px;
+  }
+}
+.brochure-actions > .download {
+  min-height: 44px;
+}
+@media (min-width: 601px) and (max-aspect-ratio: 1/1) {
+  .brochure-actions {
+    bottom: 24%;
+  }
+}
+.folio-shell {
+  position: relative;
+  width: 128px;
+  height: 210px;
+  perspective: 700px;
+  pointer-events: auto;
+}
+.folio-shell > .folio-button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.folio-shell:hover .folio-cover,
+.folio-shell:focus-within .folio-cover {
+  transform: rotateY(-58deg);
+}
+@media (max-aspect-ratio: 1/1) {
+  .folio-shell {
+    width: 118px;
+    height: 132px;
+  }
+  .folio-shell > .folio-object {
+    margin: 0 auto;
+  }
+}
+@media (max-width: 340px) {
+  .folio-shell {
+    width: 148px;
+    height: 68px;
+  }
+  .folio-shell > .folio-object {
+    margin: 0;
+  }
+  .folio-shell > .folio-button {
+    justify-content: center;
+    align-items: flex-end;
+  }
+  .folio-shell .folio-open-label {
+    width: 78px;
+    text-align: left;
+  }
+}
+@media (max-height: 600px) and (min-aspect-ratio: 1/1) {
+  .folio-shell {
+    width: 115px;
+    height: 112px;
+  }
+  .folio-shell > .folio-object {
+    margin: 0 auto;
+  }
+}

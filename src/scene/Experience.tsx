@@ -1,3 +1,4 @@
+import { sectionGates, barrierStrength } from "./SectionGates";
 import { useEffect, useMemo, useRef } from "react";
 import type { MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -59,6 +60,7 @@ function Factory({ model, onReady, onFact }: Props) {
   const { gl, scene, camera, size, invalidate } = useThree(),
     time = useRef(0),
     ready = useRef(false),
+    shadersReady = useRef(false),
     entrance = useRef(0),
     prizeLanded = useRef(false),
     inspection = useRef(defaultView()),
@@ -83,6 +85,7 @@ function Factory({ model, onReady, onFact }: Props) {
         thread.curve,
       ),
       background = atmosphere(),
+      gates = sectionGates(),
       floor = reflectiveFloor(),
       prize = prizeMechanism(f),
       pendulums = createPendulums(prize.colliders),
@@ -104,7 +107,7 @@ function Factory({ model, onReady, onFact }: Props) {
         point.add(new T.Vector3().fromBufferAttribute(attribute, i));
       return point.multiplyScalar(1 / 20);
     });
-    root.add(magic.root, coins.root, intake.root, outlet.root);
+    root.add(magic.root, coins.root, gates.root, intake.root, outlet.root);
     engine.root.add(weave.root);
     root.add(dust.root, engine.seed);
     root.add(
@@ -115,7 +118,25 @@ function Factory({ model, onReady, onFact }: Props) {
       prize.root,
       ...cards.map((card) => card.root),
     );
+    // Only the fact cards need hit testing; background particles and coins use the global cursor.
+    const interactive = new Set<T.Object3D>(cards.map((card) => card.root));
+    const decorative = (object: T.Object3D) => {
+      if (interactive.has(object)) return;
+      object.raycast = () => {};
+      object.children.forEach(decorative);
+    };
+    decorative(root);
     prize.root.position.x = 16.8;
+    const prizeLights: T.PointLight[] = [];
+    prize.root.traverse((object) => {
+      if (object instanceof T.PointLight) prizeLights.push(object);
+    });
+    prizeLights.forEach((light) => {
+      light.userData.localPosition = light.position.clone();
+      light.userData.power = light.intensity;
+      root.add(light);
+    });
+
     const rand = random(17),
       starGeo = new T.BufferGeometry(),
       starPositions = new Float32Array(420 * 3),
@@ -182,8 +203,10 @@ function Factory({ model, onReady, onFact }: Props) {
       cards,
       dust,
       background,
+      gates,
       floor,
       prize,
+      prizeLights,
       env,
       composer,
       pendulums,
@@ -198,7 +221,59 @@ function Factory({ model, onReady, onFact }: Props) {
   }, [gl, scene, camera]);
   useEffect(() => {
     scene.environment = parts.env.texture;
+    let alive = true;
+    parts.root.traverse((object) => {
+      if (object instanceof T.Mesh) {
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material];
+        for (const material of materials) {
+          const map = (material as T.MeshBasicMaterial).map;
+          if (map) gl.initTexture(map);
+        }
+      }
+    });
+    void gl.compileAsync(scene, camera).then(() => {
+      if (alive) {
+        // Upload geometry and exercise the real material variants before scrolling can reveal them.
+        const saved: {
+          object: T.Object3D;
+          visible: boolean;
+          culled: boolean;
+        }[] = [];
+        parts.root.traverse((object) => {
+          saved.push({
+            object,
+            visible: object.visible,
+            culled: object.frustumCulled,
+          });
+          object.visible = true;
+          object.frustumCulled = false;
+        });
+        parts.floor.root.visible = false;
+        parts.engine.root.visible = false;
+        const target = new T.WebGLRenderTarget(32, 32, {
+            type: T.HalfFloatType,
+          }),
+          previous = gl.getRenderTarget();
+        try {
+          gl.setRenderTarget(target);
+          gl.render(scene, camera);
+        } finally {
+          gl.setRenderTarget(previous);
+          target.dispose();
+          saved.forEach(({ object, visible, culled }) => {
+            object.visible = visible;
+            object.frustumCulled = culled;
+          });
+        }
+        shadersReady.current = true;
+        invalidate();
+      }
+    });
+
     return () => {
+      alive = false;
       scene.environment = null;
       parts.env.dispose();
       parts.floor.floor.getRenderTarget().dispose();
@@ -206,7 +281,7 @@ function Factory({ model, onReady, onFact }: Props) {
 
       disposeTree(parts.root);
     };
-  }, [parts, scene]);
+  }, [parts, scene, gl, camera, invalidate]);
   useEffect(() => {
     parts.composer.setPixelRatio(gl.getPixelRatio());
     parts.composer.setSize(size.width, size.height);
@@ -220,15 +295,6 @@ function Factory({ model, onReady, onFact }: Props) {
         .applyAxisAngle(new T.Vector3(0, 1, 0), -0.18)
         .add(new T.Vector3(center, -(phone ? 1.1 : 0.9), 0)),
     );
-    const attribute = parts.dust.root.geometry.getAttribute(
-      "threadPoint",
-    ) as T.BufferAttribute;
-    const point = new T.Vector3();
-    for (let i = 0; i < attribute.count; i++) {
-      parts.thread.curve.getPointAt(i / (attribute.count - 1), point);
-      attribute.setXYZ(i, point.x, point.y, point.z);
-    }
-    attribute.needsUpdate = true;
     invalidate();
   }, [parts, size, gl, invalidate]);
   useEffect(
@@ -274,7 +340,7 @@ function Factory({ model, onReady, onFact }: Props) {
       scale = phone ? 0.64 : portrait ? 0.86 : 1;
     const { engine, thread, cards, dust, prize } = parts;
     if (m.reduced || m.paused || p > 0.035) entrance.current = 2.4;
-    else if (ready.current)
+    else if (ready.current && shadersReady.current)
       entrance.current = Math.min(2.4, entrance.current + dt);
     const formed = smooth(0, 2.4, entrance.current);
     const recede = smooth(0.66, 0.84, p);
@@ -375,7 +441,12 @@ function Factory({ model, onReady, onFact }: Props) {
       -motion.current.y,
     );
     parts.magic.material.uniforms.warmth.value = warmth;
-    parts.coins.update(t, warmth, travel * (portrait ? 14 : 16.8));
+    parts.magic.material.uniforms.readingEdge.value = phone
+      ? 0.95
+      : portrait
+        ? 0.7
+        : 0.15;
+    thread.barrierWarp.value = m.reduced ? 0 : barrierStrength(p);
     engine.spiral.rotation.y = (ride.rotation + t * 0.025) * (1 - c.dissolve);
     engine.spiral.scale.setScalar(1 - c.dissolve * 0.13);
     engine.spiral.visible = c.dissolve < 0.999;
@@ -536,6 +607,14 @@ function Factory({ model, onReady, onFact }: Props) {
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
     prize.root.rotation.y = -0.18;
+    prize.root.updateWorldMatrix(true, false);
+    parts.prizeLights.forEach((light) => {
+      light.position.copy(
+        prize.root.localToWorld(light.userData.localPosition.clone()),
+      );
+      light.intensity = light.userData.power * warmth;
+    });
+
     const opened = m.reduced ? 1 : smooth(0.935, 0.955, p);
     prize.lids.forEach((lid, i) => {
       const retract = smooth(0.6, 1, opened);
@@ -558,6 +637,7 @@ function Factory({ model, onReady, onFact }: Props) {
     }
     prize.letters.forEach((letter, i) => {
       const arrival = prizeArrival(p, i);
+      letter.visible = m.reduced || arrival.amount > 0.001;
       letter.position.y = 3.55 + (m.reduced ? 0 : arrival.offset);
       letter.rotation.z = m.reduced
         ? 0
@@ -568,17 +648,30 @@ function Factory({ model, onReady, onFact }: Props) {
     gl.domElement.dataset.prizeAssembled = String(assembled);
     gl.domElement.dataset.prizeOpened = opened.toFixed(3);
     gl.domElement.dataset.prizeDrop = prizeArrival(p, 3).offset.toFixed(3);
-    gl.domElement.dataset.coinsVisible = String(parts.coins.root.visible);
     gl.domElement.dataset.sceneWarmth = warmth.toFixed(3);
     gl.domElement.dataset.helixTurn = ride.rotation.toFixed(3);
     gl.domElement.dataset.helixDescent = ride.descent.toFixed(3);
+    gl.domElement.dataset.cardTextClear = String(
+      parts.cards.every((card) => {
+        const bounds = card.root.userData.inkBounds;
+        return (
+          bounds.value.bottom + 15 <= bounds.unit.top &&
+          bounds.unit.bottom + 15 <= bounds.detail[0].top &&
+          bounds.detail.at(-1).bottom < 730
+        );
+      }),
+    );
+    gl.domElement.dataset.shaderPrograms = String(
+      gl.info.programs?.length ?? 0,
+    );
+    gl.domElement.dataset.shadersReady = String(shadersReady.current);
     gl.domElement.dataset.collisions = String(parts.pendulums.collisions);
     parts.background.material.uniforms.time.value = t;
     parts.background.material.uniforms.warmth.value = warmth;
     parts.floor.mist.uniforms.time.value = t;
     parts.floor.mist.uniforms.warmth.value = warmth;
     // Scroll samples the very same arc-length-parameterized curve used by the wire.
-    const anchor = thread.curve.getPointAt(travel),
+    const anchor = thread.pointAt(travel),
       start = thread.curve.getPointAt(0),
       finish = thread.curve.getPointAt(1);
     const finalX = (portrait ? 14 : 14) - finish.x;
@@ -613,6 +706,40 @@ function Factory({ model, onReady, onFact }: Props) {
       dt,
       m.reduced,
     );
+    parts.gates.update(p, camera, warmth);
+    if (m.reduced) parts.gates.root.visible = false;
+    const coinOrigin = prize.root.localToWorld(new T.Vector3(0, -3.6, 0)),
+      coinPointer = new T.Vector3(
+        m.pointerX * 2,
+        -m.pointerY * 2,
+        0.5,
+      ).unproject(camera),
+      ray = new T.Ray(
+        camera.position.clone(),
+        coinPointer.sub(camera.position).normalize(),
+      ),
+      plane = new T.Plane().setFromNormalAndCoplanarPoint(
+        camera.getWorldDirection(new T.Vector3()),
+        prize.root.position,
+      );
+    const hit =
+      ray.intersectPlane(plane, new T.Vector3()) ?? prize.root.position.clone();
+    parts.coins.update(
+      t,
+      warmth,
+      prize.root.position.x,
+      smooth(0.94, 0.975, p),
+      hit,
+      coinOrigin,
+      dt,
+      m.paused || m.reduced,
+    );
+    gl.domElement.dataset.coinsVisible = String(parts.coins.root.visible);
+    gl.domElement.dataset.coinPointer = hit
+      .toArray()
+      .map((n) => n.toFixed(2))
+      .join(",");
+
     markView(gl, inspection.current);
     const sourceScreen = engine.root.position.clone().project(camera);
     gl.domElement.dataset.sourceScreen = `${sourceScreen.x.toFixed(3)},${sourceScreen.y.toFixed(3)}`;

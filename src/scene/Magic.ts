@@ -1,5 +1,6 @@
 import * as T from "three";
 import { random } from "./builders";
+const readingGLSL = `float readingOpacity(vec4 clip,float phase,float edge){vec2 q=clip.xy/clip.w;float area=(1.-smoothstep(edge-.1,edge+.1,q.x))*smoothstep(-.55,-.4,q.y)*(1.-smoothstep(.65,.78,q.y));float active=smoothstep(.77,.82,phase)*(1.-smoothstep(.9,.935,phase));return 1.-area*active*.92;}`;
 // One draw call for the atmospheric motes; all trajectories stay on the GPU.
 export function magicField() {
   const rand = random(801),
@@ -25,8 +26,9 @@ export function magicField() {
       ratio: { value: 1 },
       pointer: { value: new T.Vector2() },
       warmth: { value: 0 },
+      readingEdge: { value: 0.15 },
     },
-    vertexShader: `attribute vec3 seed;uniform float time,progress,ratio,warmth;uniform vec2 pointer;varying vec3 color;varying float sparkle;varying float coinFade;void main(){
+    vertexShader: `attribute vec3 seed;uniform float time,progress,ratio,warmth;uniform vec2 pointer;varying vec3 color;varying float sparkle;varying float coinFade;uniform float readingEdge;${readingGLSL}void main(){
       float flow=time*(1.+seed.x*1.1)+progress*12.;
       vec3 rise=vec3(position.x+sin(time*.3+seed.y*9.+position.y*.3)*1.2,mod(position.y+12.+flow,24.)-12.,-4.-seed.z*5.);
       float angle=seed.x*6.283+time*(.25+seed.z*.2)+progress*5.;float radius=4.+seed.y*4.;
@@ -38,7 +40,7 @@ export function magicField() {
       p=mix(p,river,stream);
       float wheel=smoothstep(.92,.99,progress);vec3 rings=vec3(cos(angle)*(4.+seed.y*3.),sin(angle)*(4.+seed.y*3.)*.7,-5.-seed.z*4.);p=mix(p,rings,wheel);
       vec2 d=p.xy-pointer*vec2(15.,10.);float influence=exp(-dot(d,d)*.1);p.xy+=normalize(d+vec2(.001))*influence*2.;p.xy+=pointer*(.35+seed.z*.7);
-      vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp((55.+seed.z*45.)*ratio/-v.z,2.5,7.);sparkle=0.;coinFade=1.-warmth*.88;color=mix(mix(vec3(.38,.76,.81),vec3(.72,.5,.9),seed.y),vec3(.92,.7,.32),warmth*.8);}`,
+      vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp((55.+seed.z*45.)*ratio/-v.z,2.5,7.);sparkle=0.;coinFade=(1.-warmth*.88)*readingOpacity(gl_Position,progress,readingEdge);color=mix(mix(vec3(.38,.76,.81),vec3(.72,.5,.9),seed.y),vec3(.92,.7,.32),warmth*.8);}`,
     fragmentShader: `varying vec3 color;varying float coinFade;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(color,exp(-d*d*24.)*.6*coinFade);}`,
   });
   const root = new T.Points(geo, material);
@@ -59,7 +61,7 @@ export function magicField() {
       depthWrite: false,
       blending: T.AdditiveBlending,
       uniforms: material.uniforms,
-      vertexShader: `uniform float time,progress,ratio;uniform vec2 pointer;varying float alpha;uniform float warmth;void main(){float tail=position.z;float y=mod(position.y*24.+time*1.6+progress*20.,28.)-14.-tail*2.5;float a=y*.45+position.y*16.;vec3 rise=vec3(position.x+sin(a)*1.5,y,-5.-position.y*6.);float angle=position.y*6.283+time*.4-tail*.36+progress*4.;vec3 orbit=vec3(cos(angle)*(4.5+abs(position.x)*.17),sin(angle)*(3.+abs(position.x)*.12),-4.-position.y*3.);float swirl=smoothstep(.12,.3,progress);vec3 p=mix(rise,orbit,swirl);p.xy+=pointer*.9;vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(65.*ratio/-v.z,2.,5.);alpha=(1.-tail)*.42*(1.-warmth*.85);}`,
+      vertexShader: `uniform float time,progress,ratio;uniform vec2 pointer;varying float alpha;uniform float warmth,readingEdge;${readingGLSL}void main(){float tail=position.z;float y=mod(position.y*24.+time*1.6+progress*20.,28.)-14.-tail*2.5;float a=y*.45+position.y*16.;vec3 rise=vec3(position.x+sin(a)*1.5,y,-5.-position.y*6.);float angle=position.y*6.283+time*.4-tail*.36+progress*4.;vec3 orbit=vec3(cos(angle)*(4.5+abs(position.x)*.17),sin(angle)*(3.+abs(position.x)*.12),-4.-position.y*3.);float swirl=smoothstep(.12,.3,progress);vec3 p=mix(rise,orbit,swirl);p.xy+=pointer*.9;vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(65.*ratio/-v.z,2.,5.);alpha=(1.-tail)*.42*(1.-warmth*.85)*readingOpacity(gl_Position,progress,readingEdge);}`,
       fragmentShader: `varying float alpha;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(.55,.64,.83,exp(-d*d*20.)*alpha);}`,
     }),
   );

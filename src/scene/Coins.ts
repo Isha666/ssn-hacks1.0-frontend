@@ -63,35 +63,76 @@ export function floatingCoins(count: number) {
     depth: -3 - rand() * 5,
     scale: 0.12 + rand() * 0.16,
     speed: 0.1 + rand() * 0.13,
+    position: new T.Vector3(),
   }));
   for (const mesh of [body, rims, marks]) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.frustumCulled = false;
   }
-  function update(time: number, warmth: number, center: number) {
-    root.visible = warmth > 0.18;
-    if (!root.visible) return;
+  let wasVisible = false;
+  const start = new T.Vector3(),
+    cursor = new T.Vector3(),
+    target = new T.Vector3();
+  function update(
+    time: number,
+    warmth: number,
+    center: number,
+    launch: number,
+    pointer: T.Vector3,
+    origin: T.Vector3,
+    dt: number,
+    instant = false,
+  ) {
     root.position.x = center;
+    start.copy(origin).sub(root.position);
+    cursor.copy(pointer).sub(root.position);
+    root.visible = launch > 0.001;
+    if (!root.visible) {
+      wasVisible = false;
+      return;
+    }
+    if (!wasVisible) seeds.forEach((seed) => seed.position.copy(start));
+    wasVisible = true;
     finish.opacity = edge.opacity =
-      T.MathUtils.smoothstep(warmth, 0.18, 0.8) * 0.75;
+      T.MathUtils.smoothstep(launch, 0, 0.18) * 0.78;
     seeds.forEach((seed, i) => {
-      const a = seed.angle + time * seed.speed;
-      dummy.position.set(
+      const age = T.MathUtils.clamp(
+          (launch - (i / count) * 0.35) / (1 - (i / count) * 0.35),
+          0,
+          1,
+        ),
+        build = age * age * (3 - 2 * age),
+        a = seed.angle + time * seed.speed;
+      target.set(
         Math.cos(a) * seed.radius,
         Math.sin(a) * seed.radius * 0.65 + 0.5,
         seed.depth,
       );
+      const chase = i < 8 ? 0.82 : 0.16;
+      target.lerp(cursor, chase);
+      if (i < 8) {
+        target.x += Math.cos(a) * 0.45;
+        target.y += Math.sin(a) * 0.45;
+      }
+      target.lerpVectors(start, target, build);
+      target.y += Math.sin(age * Math.PI) * 1.8;
+      const follow = instant
+        ? 1
+        : 1 - Math.exp(-dt * (i < 8 ? 8 - i * 0.45 : 5));
+      seed.position.lerp(target, follow);
+      dummy.position.copy(seed.position);
       dummy.rotation.set(
         Math.sin(a) * 0.4,
         a + time * 0.23,
         seed.angle + time * 0.12,
       );
-      dummy.scale.setScalar(seed.scale);
+      dummy.scale.setScalar(seed.scale * T.MathUtils.smoothstep(age, 0, 0.12));
       dummy.updateMatrix();
       for (const mesh of [body, rims, marks]) mesh.setMatrixAt(i, dummy.matrix);
     });
     for (const mesh of [body, rims, marks])
       mesh.instanceMatrix.needsUpdate = true;
+    void warmth;
   }
   return { root, update };
 }
