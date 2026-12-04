@@ -1,6 +1,6 @@
 import * as T from "three";
 import { random } from "./builders";
-const readingGLSL = `float readingOpacity(vec4 clip,float phase,float edge){vec2 q=clip.xy/clip.w;float area=(1.-smoothstep(edge-.1,edge+.1,q.x))*smoothstep(-.55,-.4,q.y)*(1.-smoothstep(.65,.78,q.y));float active=smoothstep(.77,.82,phase)*(1.-smoothstep(.9,.935,phase));return 1.-area*active*.65;}`;
+const readingGLSL = `float readingOpacity(vec4 clip,float phase,float edge){vec2 q=clip.xy/clip.w;float area=(1.-smoothstep(edge-.1,edge+.1,q.x))*smoothstep(-.55,-.4,q.y)*(1.-smoothstep(.65,.78,q.y));float readingPhase=smoothstep(.77,.82,phase)*(1.-smoothstep(.9,.935,phase));return 1.-area*readingPhase*.65;}`;
 // One draw call for the atmospheric motes; all trajectories stay on the GPU.
 export function magicField() {
   const rand = random(801),

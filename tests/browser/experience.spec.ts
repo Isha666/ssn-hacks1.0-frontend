@@ -17,6 +17,9 @@ for (const viewport of viewports)
     const errors: string[] = [],
       pdfRequests: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
     page.on("request", (r) => {
       if (r.url().endsWith(".pdf")) pdfRequests.push(r.url());
     });
