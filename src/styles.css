@@ -1567,3 +1567,20 @@ a:focus-visible {
 .no-webgl .scene-controls {
   display: none;
 }
+/* The initial frame belongs entirely to the assembly; copy arrives after it. */
+.site-header,
+.chapter-nav,
+.stage-footer,
+.scene-controls,
+.progress-rail {
+  transition: opacity 0.5s ease;
+}
+html:not([data-scene-intro="ready"]) .site-header,
+html:not([data-scene-intro="ready"]) .hero-copy,
+html:not([data-scene-intro="ready"]) .chapter-nav,
+html:not([data-scene-intro="ready"]) .stage-footer,
+html:not([data-scene-intro="ready"]) .scene-controls,
+html:not([data-scene-intro="ready"]) .progress-rail {
+  opacity: 0 !important;
+  pointer-events: none;
+}

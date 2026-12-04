@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   chapter,
+  pathReveal,
   orbitPose,
   spring,
   stops,
@@ -48,6 +49,21 @@ describe("the continuous factory journey", () => {
     expect(chapter(0.845).description).toBe(1);
     expect(chapter(0.845).opening).toBe(1);
     expect(chapter(0.845).prizes).toBe(0);
+  });
+  it("lays down the path ahead of camera travel and retracts deterministically", () => {
+    expect(pathReveal(0.7)).toBe(0);
+    expect(pathReveal(0.97)).toBe(1);
+    let previous = 0;
+    for (let p = 0.7; p <= 1; p += 0.005) {
+      const drawn = pathReveal(p);
+      expect(drawn).toBeGreaterThanOrEqual(previous);
+      previous = drawn;
+    }
+    expect(pathReveal(0.84)).toBeGreaterThan(0);
+    expect(pathReveal(0.84)).toBeLessThan(0.5);
+    const original = pathReveal(0.84);
+    pathReveal(0.99);
+    expect(pathReveal(0.84)).toBe(original);
   });
   it("settles pointer motion consistently at different frame rates without overshoot", () => {
     const once = spring(0, 0, 1, 1 / 30),

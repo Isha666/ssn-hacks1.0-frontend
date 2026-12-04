@@ -3,9 +3,8 @@ import type { MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { magicField, weaveEntrance, umbilical } from "./Magic";
+import { magicField, weaveEntrance, umbilical, helixBreakup } from "./Magic";
 import {
   attachSceneInput,
   applyInspection,
@@ -17,6 +16,7 @@ import { createPendulums, stepPendulums } from "../motion/pendulums";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
   chapter,
+  pathReveal,
   mix,
   orbitPose,
   smooth,
@@ -83,8 +83,10 @@ function Factory({ model, onReady, onFact }: Props) {
       pendulums = createPendulums(prize.colliders),
       magic = magicField(),
       weave = weaveEntrance(engine.root),
+      breakup = helixBreakup(engine.spiral),
       intake = umbilical(f.chrome),
       outlet = umbilical(f.chrome);
+    dust.material.uniforms.path.value = thread.dustMat.uniforms.path.value;
     const primary = engine.spiral.children[0] as T.Mesh;
     const terminals = [
       primary.geometry.getAttribute("position"),
@@ -151,7 +153,7 @@ function Factory({ model, onReady, onFact }: Props) {
       const box = new T.Mesh(
         new T.PlaneGeometry(w, h),
         new T.MeshBasicMaterial({
-          color: new T.Color(color).multiplyScalar(power * 0.24),
+          color: new T.Color(color).multiplyScalar(power * 0.12),
           side: T.DoubleSide,
         }),
       );
@@ -160,13 +162,11 @@ function Factory({ model, onReady, onFact }: Props) {
       studio.add(box);
     }
     const pmrem = new T.PMREMGenerator(gl),
-      env = pmrem.fromScene(studio, 0.03, 0.1, 60);
+      env = pmrem.fromScene(studio, 0.14, 0.1, 60);
     pmrem.dispose();
     disposeTree(studio);
     const composer = new EffectComposer(gl);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.16, 0.35, 1.6);
-    composer.addPass(bloom);
 
     composer.addPass(new OutputPass());
     return {
@@ -180,11 +180,11 @@ function Factory({ model, onReady, onFact }: Props) {
       prize,
       env,
       composer,
-      bloom,
       pendulums,
       terminals,
       magic,
       weave,
+      breakup,
       intake,
       outlet,
     };
@@ -196,7 +196,6 @@ function Factory({ model, onReady, onFact }: Props) {
       parts.env.dispose();
       parts.floor.floor.getRenderTarget().dispose();
       parts.composer.dispose();
-      parts.bloom.dispose();
 
       disposeTree(parts.root);
     };
@@ -265,6 +264,10 @@ function Factory({ model, onReady, onFact }: Props) {
       travel = smooth(0.89, 0.975, p),
       scale = phone ? 0.64 : portrait ? 0.86 : 1;
     const { engine, thread, cards, dust, prize } = parts;
+    if (m.reduced || m.paused || p > 0.035) entrance.current = 2.4;
+    else if (ready.current)
+      entrance.current = Math.min(2.4, entrance.current + dt);
+    const formed = smooth(0, 2.4, entrance.current);
     const recede = smooth(0.66, 0.84, p);
     engine.root.scale.setScalar(
       scale * mix(1, 0.56, recede) * mix(1, portrait ? 0.55 : 0.7, travel),
@@ -288,15 +291,27 @@ function Factory({ model, onReady, onFact }: Props) {
       mix(phone ? 1.9 : 1.25, 4.3, travel),
       recede,
     );
+    if (p < 0.035) {
+      const arrive = smooth(0.78, 1, formed);
+      engine.root.position.x *= arrive;
+      engine.root.position.y = mix(
+        phone ? -0.5 : 0,
+        engine.root.position.y,
+        arrive,
+      );
+    }
     engine.root.rotation.set(
       0,
       mix(0.15 + gather * 0.7, 0, smooth(0.68, 0.8, p)),
       (0.07 - Math.sin(p * Math.PI) * 0.12) * (1 - travel),
     );
-    if (m.reduced || m.paused || p > 0.035) entrance.current = 2.4;
-    else if (ready.current)
-      entrance.current = Math.min(2.4, entrance.current + dt);
-    const formed = smooth(0, 2.4, entrance.current);
+    document.documentElement.dataset.sceneIntro =
+      formed >= 1 ? "ready" : "building";
+    const draw = pathReveal(p);
+    gl.domElement.dataset.pathReveal = draw.toFixed(3);
+    parts.intake.reveal.value = smooth(0.78, 1, formed);
+    parts.outlet.reveal.value = smooth(0.69, 0.78, p);
+    thread.setReveal(draw);
     parts.weave.formation.value = formed;
     parts.weave.material.uniforms.formation.value = formed;
     parts.weave.material.uniforms.ratio.value = gl.getPixelRatio();
@@ -343,10 +358,11 @@ function Factory({ model, onReady, onFact }: Props) {
     parts.magic.material.uniforms.warmth.value = c.prizes;
     engine.spiral.rotation.y = t * 0.025 * (1 - c.dissolve);
     engine.spiral.scale.setScalar(1 - c.dissolve * 0.13);
-    engine.spiral.visible = true;
+    engine.spiral.visible = c.dissolve < 0.999;
+    parts.breakup.value = c.dissolve;
     engine.spiral.children.forEach((object, i) => {
       const arm = object as T.Mesh<T.BufferGeometry, T.MeshPhysicalMaterial>;
-      arm.material.opacity = (i === 0 ? 1 : gather) * (1 - c.dissolve * 0.42);
+      arm.material.opacity = i === 0 ? 1 : gather;
       arm.morphTargetInfluences![0] = gather;
       arm.visible = arm.material.opacity > 0.002;
     });
@@ -356,8 +372,12 @@ function Factory({ model, onReady, onFact }: Props) {
         parts.terminals[0].clone().lerp(parts.terminals[1], gather),
       ),
     );
+    parts.outlet.start.value.lerp(
+      engine.root.localToWorld(new T.Vector3(0, -1.87, 0)),
+      c.dissolve,
+    );
     const conversion = smooth(0.715, 0.785, p);
-    engine.city.root.scale.setScalar(1 - conversion * 0.06);
+    engine.city.root.scale.setScalar(1);
     engine.casingMaterials.forEach((material) => {
       material.opacity = 1 - smooth(0.755, 0.835, p) * 0.16;
     });
@@ -382,15 +402,9 @@ function Factory({ model, onReady, onFact }: Props) {
       );
       rib.visible = true;
     });
-    engine.glassParts.forEach((glass, i) => {
-      const a = ((i + 0.5) * Math.PI) / 3;
-      glass.position.set(
-        Math.cos(a) * c.opening * 0.7,
-        -0.145 + Math.sin(a) * c.opening * 0.3,
-        Math.sin(a) * c.opening * 0.7,
-      );
-      (glass.material as T.MeshPhysicalMaterial).opacity =
-        0.1 * (1 - c.opening * 0.3);
+    engine.glassParts.forEach((glass) => {
+      glass.position.set(0, -0.145, 0);
+      (glass.material as T.MeshPhysicalMaterial).opacity = 0.1;
     });
     engine.fragments.visible = false;
     engine.city.root.rotation.y = t * 0.055;
@@ -402,15 +416,16 @@ function Factory({ model, onReady, onFact }: Props) {
     });
     dust.root.visible = p > 0.08 && p < 0.98;
     dust.material.uniforms.time.value = t;
+    dust.material.uniforms.drawHead.value = draw;
     dust.material.uniforms.scroll.value = p;
     dust.material.uniforms.ratio.value = gl.getPixelRatio();
-    dust.material.uniforms.spread.value = smooth(0.7, 0.79, p);
+    dust.material.uniforms.spread.value = c.dissolve;
     dust.material.uniforms.gather.value = smooth(0.79, 0.9, p);
     const dustGather = dust.material.uniforms.gather.value;
     dust.root.position
       .copy(engine.root.position)
       .multiplyScalar(1 - dustGather);
-    dust.root.scale.setScalar(mix(scale, 1, dustGather));
+    dust.root.scale.setScalar(mix(engine.root.scale.x, 1, dustGather));
     dust.root.rotation.set(
       engine.root.rotation.x * (1 - dustGather),
       engine.root.rotation.y * (1 - dustGather),
@@ -419,7 +434,7 @@ function Factory({ model, onReady, onFact }: Props) {
     dust.material.uniforms.opacity.value =
       (0.2 + Math.sin(c.dissolve * Math.PI) * 0.2) *
       (1 - smooth(0.92, 0.99, p));
-    const threadReveal = 1;
+    const threadReveal = smooth(0, 0.04, draw);
     thread.root.visible = true;
     thread.cableMaterial.opacity = threadReveal;
     thread.cableMaterial.emissive.set("#ffc13b");
@@ -432,7 +447,7 @@ function Factory({ model, onReady, onFact }: Props) {
     thread.signal.uniforms.warmth.value = c.prizes;
     thread.dustMat.uniforms.warmth.value = c.prizes;
     thread.dustMat.uniforms.time.value = t;
-    thread.dustMat.uniforms.opacity.value = threadReveal;
+    thread.dustMat.uniforms.opacity.value = threadReveal * Math.sqrt(draw);
     let settling = false;
     cards.forEach((card, i) => {
       const target = m.selected === i ? 1 : 0,
@@ -463,7 +478,7 @@ function Factory({ model, onReady, onFact }: Props) {
       let x = mix(initial[0], orbit.x, blend),
         y = mix(initial[1], orbit.y, blend),
         z = mix(initial[2], orbit.z, blend),
-        s = mix(0.9, 1.08, blend);
+        s = mix(0.9, 1.02, blend) * mix(0.58, 1, orbit.front);
       x = mix(x, x * 0.92, focus * 0.4);
       z += focus * 0.25;
       y += Math.sin(t * 0.2 + i) * 0.045 * (m.reduced ? 0 : 1);
@@ -560,6 +575,7 @@ function Factory({ model, onReady, onFact }: Props) {
       warm.current.progress = p;
       warm.current.frames = 3;
     }
+    gl.domElement.dataset.helixDissolved = String(c.dissolve >= 0.999);
     parts.composer.render();
     if (warm.current.frames > 0) {
       warm.current.frames--;
@@ -580,22 +596,22 @@ function Factory({ model, onReady, onFact }: Props) {
   return (
     <>
       <hemisphereLight args={["#d4c5ff", "#1c102b", 1.2]} />
-      <directionalLight position={[-4, 7, 7]} intensity={3} color="#eee7ff" />
+      <directionalLight position={[-4, 7, 7]} intensity={1.8} color="#eee7ff" />
       <pointLight
         position={[3, 1, 4]}
-        intensity={24}
+        intensity={12}
         color="#b07aff"
         distance={18}
       />
       <pointLight
         position={[5, -2, -2]}
-        intensity={20}
+        intensity={10}
         color="#84ffec"
         distance={15}
       />
       <pointLight
         position={[14, 1, 4]}
-        intensity={24}
+        intensity={12}
         color="#ffcf92"
         distance={18}
       />

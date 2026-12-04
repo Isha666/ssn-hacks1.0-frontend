@@ -16,11 +16,11 @@ Open the Local URL printed by Vite. Native scroll unfolds the cage and moves thr
 ## Implemented
 
 - One persistent React Three Fiber scene, optional and loaded separately from the readable HTML.
-- A visible wand-led particle entrance, layered rising motes and curved wakes, cursor-reactive background magic, and a connected cable whose path also guides the travel camera. The chandelier remains visible behind the description.
+- A visible wand-led particle entrance, layered rising motes and curved wakes, cursor-reactive background magic, and a cable drawn progressively by scroll whose path also guides the travel camera. The glass globe remains visible behind the description after the helix dissolves into particles. Hero text arrives only after the structure forms.
 - Drag/orbit, Shift-drag/pan, pinch/modified-wheel zoom, keyboard inspection and compact zoom/reset/touch controls.
-- A silver prize chassis with glossy champagne/yellow numerals, recessed amber lighting and a fixed-step pendulum/contact simulation. Lights remain steady; restrained bloom adds glow without blinking.
+- A silver prize chassis with glossy champagne/yellow numerals, recessed amber lighting and a fixed-step pendulum/contact simulation. Lights remain steady; bloom is disabled and softer reflections prevent harsh highlights.
 - Procedural chrome ribbons, visible suspension and cage joints, six glass segments, a terraced palace/city, instanced trees/windows, waterfalls and flying vehicles.
-- Deterministic reversible cage opening and seeded fragments driven by GSAP ScrollTrigger.
+- Deterministic reversible helix erosion, particle handoff and progressively drawn conduit driven by GSAP ScrollTrigger.
 - Four real 3D cards following a pitched helical path, individual live specimens, shader clouds, metallic frames and matching semantic HTML fact controls.
 - Stationary brochure controls, the supplied sponsorship PDF, keyboard focus handling and a registration-information dialog.
 - Self-hosted fonts, shared materials, batched architecture, capped pixel ratio and paused/offscreen rendering suspension.

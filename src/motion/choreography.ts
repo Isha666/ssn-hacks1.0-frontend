@@ -35,8 +35,8 @@ export function orbitPose(p: number, index: number) {
   const angle = (index * Math.PI) / 2 - (cardPhase(p) * Math.PI) / 2;
   return {
     angle,
-    x: Math.sin(angle) * (3.15 + (index % 2) * 0.22),
-    y: -0.5 + (index - cardPhase(p)) * 1.16 + Math.sin(angle) * 0.22,
+    x: Math.sin(angle) * (3.85 + (index % 2) * 0.18),
+    y: -0.5 + (index - cardPhase(p)) * 2.25 + Math.sin(angle) * 0.22,
     z: Math.cos(angle) * 2.65,
     front: Math.max(0, Math.cos(angle)),
   };
@@ -56,3 +56,5 @@ export function spring(
     velocity: (velocity - omega * c * dt) * e,
   };
 }
+
+export const pathReveal = (progress: number) => smooth(0.76, 0.97, progress);

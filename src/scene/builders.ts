@@ -25,10 +25,10 @@ export const mesh = (
 export function materials() {
   const chrome = new T.MeshPhysicalMaterial({
     color: "#ddd7ed",
-    metalness: 1,
-    roughness: 0.13,
-    clearcoat: 1,
-    envMapIntensity: 1.05,
+    metalness: 0.8,
+    roughness: 0.3,
+    clearcoat: 0.45,
+    envMapIntensity: 0.55,
   });
   const dark = new T.MeshStandardMaterial({
     color: "#2a233d",
@@ -43,7 +43,7 @@ export function materials() {
   });
   const glow = (color: string, power = 1.5) =>
     new T.MeshBasicMaterial({
-      color: new T.Color(color).multiplyScalar(power),
+      color: new T.Color(color).multiplyScalar(Math.min(power, 1.1)),
       toneMapped: false,
     });
   return { chrome, dark, pearl, glow };
@@ -314,7 +314,7 @@ export function createEngine(f: Finishes) {
     const material = f.chrome.clone();
     material.transparent = true;
     const geo = ribbon(i * 2.094, 8.6, 1.08, 0.62),
-      full = ribbon(i * 2.094, 9.5, i === 1 ? 1.08 : 1.22, 1);
+      full = ribbon(i * 2.094, 12.8, i === 1 ? 1.08 : 1.22, 1);
     geo.morphAttributes.position = [full.getAttribute("position")];
     geo.morphAttributes.normal = [full.getAttribute("normal")];
     const arm = mesh(geo, material, spiral);
@@ -524,10 +524,11 @@ export function createThread(f: Finishes) {
       time: { value: 0 },
       opacity: { value: 1 },
       warmth: { value: 0 },
+      drawHead: { value: 0 },
     },
     vertexShader: vertex,
     fragmentShader:
-      "varying vec2 vUv;uniform float time,opacity,warmth;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*13.)*.5+.5);c=mix(c,vec3(1.,.65,.12),warmth);gl_FragColor=vec4(c*2.2,beam*.8*opacity);}",
+      "varying vec2 vUv;uniform float time,opacity,warmth;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*13.)*.5+.5);c=mix(c,vec3(1.,.65,.12),warmth);gl_FragColor=vec4(c*1.0,beam*.8*opacity);}",
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -551,6 +552,7 @@ export function createThread(f: Finishes) {
       time: { value: 0 },
       opacity: { value: 1 },
       warmth: { value: 0 },
+      drawHead: { value: 0 },
       path: {
         value: Array.from({ length: 96 }, (_, i) =>
           new T.Vector3().fromArray(curvePoints, i * 3),
@@ -558,7 +560,7 @@ export function createThread(f: Finishes) {
       },
     },
     vertexShader:
-      "attribute vec3 data;uniform float time,warmth;uniform vec3 path[96];varying vec3 c;void main(){float t=fract(data.x+time*.035);float id=t*94.;int k=int(id);vec3 p=mix(path[k],path[k+1],fract(id));float a=data.y*6.283+time*.2;p+=vec3(cos(a),sin(a),sin(a*2.))*(.1+data.z*.18);c=mix(vec3(.7,.35,1.),vec3(.4,1.,.95),data.y);c=mix(c,vec3(1.,.72,.22),warmth);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(16./-v.z,.8,2.8);}",
+      "attribute vec3 data;uniform float time,warmth,drawHead;uniform vec3 path[96];varying vec3 c;void main(){float t=fract(data.x+time*.035)*drawHead;float id=t*94.;int k=int(id);vec3 p=mix(path[k],path[k+1],fract(id));float a=data.y*6.283+time*.2;p+=vec3(cos(a),sin(a),sin(a*2.))*(.1+data.z*.18);c=mix(vec3(.7,.35,1.),vec3(.4,1.,.95),data.y);c=mix(c,vec3(1.,.72,.22),warmth);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(16./-v.z,.8,2.8);}",
     fragmentShader:
       "varying vec3 c;uniform float opacity;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(c,exp(-r*r*22.)*.6*opacity);}",
   });
@@ -601,6 +603,25 @@ export function createThread(f: Finishes) {
       point.copy(curve.getPointAt(i / 95)),
     );
   };
+  const head = mesh(
+    new T.SphereGeometry(0.075, 12, 8),
+    f.glow("#c7b3e7", 1),
+    root,
+  );
+  const setReveal = (value: number) => {
+    const amount = T.MathUtils.clamp(value, 0, 1);
+    root.children.slice(0, 2).forEach((object) => {
+      const geo = (object as T.Mesh).geometry;
+      geo.setDrawRange(0, Math.floor(amount * 160) * 48);
+    });
+    markers.forEach((ring) => {
+      ring.visible = amount >= ring.userData.path;
+    });
+    head.visible = amount > 0 && amount < 0.999;
+    head.position.copy(curve.getPointAt(amount));
+    dustMat.uniforms.drawHead.value = amount;
+  };
+  setReveal(0);
   return {
     root,
     signal,
@@ -609,6 +630,7 @@ export function createThread(f: Finishes) {
     cableMaterial,
     setDestination,
     markerMaterial,
+    setReveal,
   };
 }
 function cardTexture(index: number) {

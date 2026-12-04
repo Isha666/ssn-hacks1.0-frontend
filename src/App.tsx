@@ -108,6 +108,9 @@ export default function App() {
     },
     [navigate],
   );
+  useEffect(() => {
+    if (failed) document.documentElement.dataset.sceneIntro = "ready";
+  }, [failed]);
   const onReady = useCallback(() => setReady(true), []),
     onError = useCallback(() => setFailed(true), []);
   useEffect(() => {

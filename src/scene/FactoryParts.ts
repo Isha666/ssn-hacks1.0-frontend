@@ -105,12 +105,16 @@ export function sculptureDust(
     uniforms: {
       time: { value: 0 },
       spread: { value: 0 },
+      drawHead: { value: 0 },
+      path: {
+        value: Array.from({ length: 96 }, (_, i) => curve.getPointAt(i / 95)),
+      },
       scroll: { value: 0 },
       gather: { value: 0 },
       opacity: { value: 0 },
       ratio: { value: 1 },
     },
-    vertexShader: `attribute vec3 destination,data,threadPoint;uniform float time,spread,gather,ratio,scroll;varying vec3 c;varying float alpha;void main(){vec3 p=mix(mix(position,destination,spread),threadPoint,gather);float lift=fract(data.z+time*.065+scroll*.8);p+=vec3(sin(data.x*20.+lift*4.)*.4,lift*2.8,cos(data.x*20.+lift*4.)*.4)*smoothstep(.72,1.,data.y)*(1.-gather);p+=vec3(sin(time*.3+data.x*20.),cos(time*.3+data.y*20.),sin(time*.2+data.z*20.))*.12*spread;vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp((10.+data.x*15.)/-v.z,1.,4.)*ratio;c=mix(vec3(.8,.65,1.6),vec3(.5,1.5,1.4),data.y)*1.7;alpha=.3+data.z*.7;}`,
+    vertexShader: `attribute vec3 destination,data,threadPoint;uniform float time,spread,gather,ratio,scroll,drawHead;uniform vec3 path[96];varying vec3 c;varying float alpha;void main(){float id=fract(data.x+time*.06)*drawHead*94.;int k=int(id);vec3 target=mix(path[k],path[k+1],fract(id));vec3 p=mix(mix(position,destination,spread),target,gather);float lift=fract(data.z+time*.065+scroll*.8);p+=vec3(sin(data.x*20.+lift*4.)*.4,lift*2.8,cos(data.x*20.+lift*4.)*.4)*smoothstep(.72,1.,data.y)*(1.-gather);p+=vec3(sin(time*.3+data.x*20.),cos(time*.3+data.y*20.),sin(time*.2+data.z*20.))*.12*spread;vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp((10.+data.x*15.)/-v.z,1.,4.)*ratio;c=mix(vec3(.75,.6,.95),vec3(.4,.85,.8),data.y);alpha=.3+data.z*.7;}`,
     fragmentShader:
       "varying vec3 c;varying float alpha;uniform float opacity;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(c,exp(-d*d*12.)*alpha*opacity);}",
   });
@@ -128,14 +132,14 @@ export function prizeMechanism(f: Finishes) {
     }[] = [];
   const frame = f.chrome.clone();
   frame.color.set("#c5c2ce");
-  frame.roughness = 0.18;
-  frame.envMapIntensity = 1.05;
+  frame.roughness = 0.3;
+  frame.envMapIntensity = 0.65;
   const gold = new T.MeshPhysicalMaterial({
       color: "#f0dfad",
       metalness: 0.82,
-      roughness: 0.17,
+      roughness: 0.3,
       clearcoat: 1,
-      envMapIntensity: 1.25,
+      envMapIntensity: 0.65,
     }),
     side = new T.MeshStandardMaterial({
       color: "#c48a21",
@@ -413,10 +417,10 @@ export function prizeMechanism(f: Finishes) {
     3.93,
     0,
   ).rotation.x = Math.PI / 2;
-  const light = new T.PointLight("#ffc94c", 9, 10, 2);
+  const light = new T.PointLight("#ffc94c", 3, 10, 2);
   light.position.set(0, 0.7, 2);
   root.add(light);
-  const pedestalLight = new T.PointLight("#ffbb27", 5, 5, 2);
+  const pedestalLight = new T.PointLight("#ffbb27", 1.5, 5, 2);
   pedestalLight.position.set(0, -3.5, 0.5);
   root.add(pedestalLight);
   return { root, letters, gold, side, colliders };

@@ -266,6 +266,10 @@ test("fresh load builds with a visible wand and no purple placeholder", async ({
   const canvas = page.locator(".webgl canvas");
   await expect(page.locator(".geometry-fallback")).toHaveCount(0);
   await expect(canvas).toHaveAttribute("data-wand-visible", "true");
+  await expect(page.locator(".hero-copy")).toHaveCSS("opacity", "0");
+  await expect(page.locator(".site-header")).toHaveCSS("opacity", "0");
+  await expect(canvas).toHaveAttribute("data-path-reveal", "0.000");
+
   await page.waitForFunction(
     () =>
       Number(
@@ -278,4 +282,50 @@ test("fresh load builds with a visible wand and no purple placeholder", async ({
     timeout: 8000,
   });
   await expect(canvas).toHaveAttribute("data-wand-visible", "false");
+  await expect(page.locator(".hero-copy")).toHaveCSS("opacity", "1");
+});
+
+test("scroll draws and retracts the conduit while only the helix dissolves", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const canvas = page.locator(".webgl canvas");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+  for (const [progress, minimum, maximum] of [
+    [0.7, 0, 0],
+    [0.845, 0.25, 0.5],
+    [0.94, 0.9, 1],
+    [0.99, 1, 1],
+    [0.845, 0.25, 0.5],
+  ]) {
+    await page.evaluate((value) => {
+      const element = document.querySelector(".journey") as HTMLElement;
+      scrollTo({
+        top: (element.offsetHeight - innerHeight) * value,
+        behavior: "instant",
+      });
+    }, progress);
+    await page.waitForFunction(
+      (value) =>
+        Math.abs(
+          Number(
+            document.querySelector(".stage")?.getAttribute("data-progress"),
+          ) - value,
+        ) < 0.002,
+      progress,
+    );
+    await expect
+      .poll(async () => Number(await canvas.getAttribute("data-path-reveal")))
+      .toBeGreaterThanOrEqual(minimum);
+    await expect
+      .poll(async () => Number(await canvas.getAttribute("data-path-reveal")))
+      .toBeLessThanOrEqual(maximum);
+    if (progress >= 0.845) {
+      await expect(canvas).toHaveAttribute("data-helix-dissolved", "true");
+      await expect(canvas).toHaveAttribute("data-source-connected", "true");
+    }
+  }
 });
