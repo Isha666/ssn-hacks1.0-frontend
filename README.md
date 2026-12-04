@@ -1,28 +1,49 @@
 # SSN Hacks 1.0 — frontend
 
-Frontend planning and collaboration baseline for the SSN Hacks website. No website source code has been imported into this repository yet.
+The hero and About experience for SSN Hacks 1.0: a suspended chrome spiral and glass world, opening into four independent fact cards around a continuous luminous thread. This is the new React implementation; the unrelated coding-club website and portfolio animation are excluded.
 
-## Start here
+## Run locally
 
-- [Frontend stack and implementation handoff](docs/FRONTEND-HANDOFF.md)
-- [Word handoff](docs/SSN-Hacks-Frontend-Handoff.docx)
-- [Storyboard and motion plan](docs/storyboard/README.md)
-- [Contribution and merge guide](CONTRIBUTING.md)
-
-The confirmed event facts are 9–10 January 2027, 24 hours, ₹70,000 prize pool, 30 finalist teams and up to four members per team. Unconfirmed deadlines, track names and links must remain pending.
-
-## Scope
-
-React, TypeScript, Vite, Three.js/React Three Fiber and GSAP power the planned frontend. Registration and receipt printing are client-side demonstrations for now. No Cloudflare API, server, database, payment integration or deployment is required for this stage.
-
-## Repository status
-
-This initial commit contains documentation, design references and repository checks only. The existing prototype and portfolio animation are intentionally excluded. There is no runnable app or package manifest yet.
-
-Use Node 24. Run the current checks with:
+Use Node 24 and pnpm 10.24.0, matching packageManager and the committed lockfile.
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open the Local URL printed by Vite. Native scroll unfolds the cage and moves through the four facts; the About link jumps directly to them. Pause motion and reduced-motion preferences retain all content and controls. The brochure opens in a native dialog with PDF download and new-tab alternatives.
+
+## Implemented
+
+- One persistent React Three Fiber scene, optional and loaded separately from the readable HTML.
+- Procedural chrome ribbons, visible suspension and cage joints, six glass segments, a terraced palace/city, instanced trees/windows, waterfalls and flying vehicles.
+- Deterministic reversible cage opening and seeded fragments driven by GSAP ScrollTrigger.
+- Four real 3D cards, individual live specimens, shader clouds, metallic frames and matching semantic HTML fact controls.
+- Stationary brochure controls, the supplied sponsorship PDF, keyboard focus handling and a registration-information dialog.
+- Self-hosted fonts, shared materials, batched architecture, capped pixel ratio and paused/offscreen rendering suspension.
+
+Only Hero and About are implemented. Tracks, prizes, timeline, registration form, real payment and deployment remain outside this implementation. The registration control announces that details are pending and collects no data.
+
+## Checks
+
+```sh
+pnpm lint
+pnpm format:check
+pnpm typecheck
+pnpm test:ci
+pnpm build
+pnpm exec playwright install --with-deps chromium
+pnpm test:e2e
 node scripts/check-repository.mjs
 ```
 
-The first scaffold PR must add exact dependency versions, a pnpm 10 packageManager declaration, pnpm-lock.yaml and the scripts documented in the handoff. CI then automatically requires formatting, lint, types, unit tests, production build and Chromium acceptance tests. Hosting and deployment will be selected separately.
+Browser checks cover desktop, laptop, portrait/landscape tablet, phone and phone landscape; they also exercise reverse scroll, fact selection, brochure viewing, reduced motion, keyboard focus and WebGL fallback. Performance budgets in the handoff are targets, not a claim of measured hardware frame rates. Local software-rendered browser checks cannot establish performance on every device.
+
+## Team references
+
+- [Frontend stack and implementation handoff](docs/FRONTEND-HANDOFF.md)
+- [Word handoff](docs/SSN-Hacks-Frontend-Handoff.docx)
+- [Approved storyboard and motion plan](docs/storyboard/README.md)
+- [Contribution and merge guide](CONTRIBUTING.md)
+
+Confirmed event facts: 9–10 January 2027, 24 hours, 30 finalist teams and up to four members per team. The ₹70,000 prize pool belongs to the next section. Unconfirmed deadlines and track names must remain pending. This frontend needs no Cloudflare API, server, database or payment integration.
