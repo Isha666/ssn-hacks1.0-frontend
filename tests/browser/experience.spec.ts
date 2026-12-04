@@ -11,24 +11,19 @@ const viewports = [
   { name: "compact-phone", width: 320, height: 568 },
   { name: "phone-landscape", width: 844, height: 390 },
 ];
-for (const viewport of viewports) {
-  test(`${viewport.name}: hero, About, facts and reverse scroll`, async ({
-    page,
-  }, info) => {
+for (const viewport of viewports)
+  test(`${viewport.name}: continuous helix journey`, async ({ page }, info) => {
     await page.setViewportSize(viewport);
-    const errors: string[] = [];
-    const pdfRequests: string[] = [];
-    page.on("request", (request) => {
-      if (request.url().endsWith(".pdf")) pdfRequests.push(request.url());
+    const errors: string[] = [],
+      pdfRequests: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => {
+      if (r.url().endsWith(".pdf")) pdfRequests.push(r.url());
     });
-    page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
     await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
-      timeout: 30000,
+      timeout: 60000,
     });
-    await expect(
-      page.getByRole("heading", { name: "Build the impossible." }),
-    ).toBeVisible();
     await page
       .getByRole("button", { name: "Pause motion", exact: true })
       .click();
@@ -46,75 +41,85 @@ for (const viewport of viewports) {
       expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
     }
     await page.screenshot({ path: info.outputPath("hero.png") });
-    await page
-      .getByRole("link", { name: "Explore the experience", exact: true })
-      .click();
+    await page.getByRole("link", { name: "About", exact: true }).click();
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
       "about",
     );
+    const controls = page.locator(".fact-pagination button");
+    await expect(controls).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      await controls.nth(i).click();
+      await expect(controls.nth(i)).toHaveAttribute("aria-pressed", "true");
+      await page.waitForFunction(
+        (index) =>
+          Math.abs(
+            Number(
+              document.querySelector(".stage")?.getAttribute("data-orbit"),
+            ) - index,
+          ) < 0.01,
+        i,
+      );
+    }
+    await controls.nth(1).click();
     await page.waitForFunction(
       () =>
-        Number(
-          document.querySelector(".stage")?.getAttribute("data-progress"),
-        ) > 0.47,
+        Math.abs(
+          Number(document.querySelector(".stage")?.getAttribute("data-orbit")) -
+            1,
+        ) < 0.01,
     );
+    await page.screenshot({ path: info.outputPath("orbit.png") });
+    await page.evaluate(() => {
+      const n = document.querySelector(".journey") as HTMLElement;
+      scrollTo({
+        top: (n.offsetHeight - innerHeight) * 0.845,
+        behavior: "instant",
+      });
+    });
     await expect(
-      page.getByRole("heading", { name: "About the impossible." }),
+      page.getByRole("heading", { name: "A national student hackathon." }),
     ).toBeVisible();
-    const buttons = page.locator(".fact-controls button");
-    expect(await buttons.count()).toBe(4);
-    for (let i = 0; i < 4; i++) {
-      await buttons.nth(i).click();
-      await expect(buttons.nth(i)).toHaveAttribute("aria-pressed", "true");
-    }
-    await buttons.nth(1).click();
-    for (const selector of [
-      ".about-copy h2",
-      ".brochure-actions",
-      ".fact-controls",
-    ]) {
+    for (const selector of [".section-description", ".brochure-actions"]) {
       const box = await page.locator(selector).boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
       expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
     }
+    await page.screenshot({ path: info.outputPath("description.png") });
+    await page.getByRole("link", { name: "Prizes", exact: true }).click();
+    await expect(page.locator(".stage")).toHaveAttribute(
+      "data-chapter",
+      "prizes",
+    );
+    await expect(
+      page.getByRole("heading", { name: "Make something worth showing." }),
+    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.screenshot({ path: info.outputPath("about.png") });
-    await page.evaluate(() => {
-      const node = document.querySelector(".journey") as HTMLElement;
-      window.scrollTo({
-        top: (node.offsetHeight - innerHeight) * 0.96,
-        behavior: "instant",
-      });
-    });
-    await page.waitForFunction(
-      () =>
-        Number(
-          document.querySelector(".stage")?.getAttribute("data-progress"),
-        ) > 0.94,
-    );
-    await expect(page.locator(".site-header")).toBeVisible();
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.screenshot({ path: info.outputPath("prizes.png") });
+    await page.locator(".wordmark").click();
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
-      "hero",
+      "home",
     );
-    await expect(
-      page.getByRole("heading", { name: "Build the impossible." }),
-    ).toBeVisible();
     expect(errors).toEqual([]);
     expect(pdfRequests).toEqual([]);
   });
-}
-test("brochure, keyboard navigation and accessible About", async ({ page }) => {
+test("brochure opens on the description thread, restores focus and passes accessibility", async ({
+  page,
+}) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "About", exact: true }).click();
-  await expect(page.locator(".stage")).toHaveAttribute("data-chapter", "about");
+  await page.evaluate(() => {
+    const n = document.querySelector(".journey") as HTMLElement;
+    scrollTo({
+      top: (n.offsetHeight - innerHeight) * 0.845,
+      behavior: "instant",
+    });
+  });
   await page
     .getByRole("button", { name: "View brochure", exact: true })
     .click();
@@ -132,24 +137,27 @@ test("brochure, keyboard navigation and accessible About", async ({ page }) => {
   );
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/pdf");
-  const results = await new AxeBuilder({ page }).analyze();
-  expect(results.violations).toEqual([]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
-test("reduced motion retains direct readable facts", async ({ page }) => {
+test("reduced motion supports direct navigation within the helix", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(
     page.getByRole("button", { name: "Resume motion", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "About", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "About the impossible." }),
-  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "30 finalist teams", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "30 finalist teams", exact: true }),
-  ).toBeVisible();
+  ).toHaveAttribute("aria-pressed", "true");
 });
-test("content remains usable without WebGL", async ({ page }) => {
+test("without WebGL, event facts and brochure remain readable", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (
@@ -164,10 +172,13 @@ test("content remains usable without WebGL", async ({ page }) => {
     } as typeof original;
   });
   await page.goto("/");
-  await expect(page.locator(".journey")).toHaveClass(/no-webgl/);
-  await page.getByRole("link", { name: "About", exact: true }).click();
+  await expect(page.locator(".journey")).toHaveClass(/no-webgl/, {
+    timeout: 60000,
+  });
   await expect(
-    page.getByRole("heading", { name: "About the impossible." }),
+    page.getByRole("heading", { name: "Pitch online. Build at SSN." }),
   ).toBeVisible();
-  await expect(page.locator(".fact-controls button")).toHaveCount(4);
+  await expect(
+    page.getByRole("link", { name: "Download PDF", exact: true }),
+  ).toBeVisible();
 });

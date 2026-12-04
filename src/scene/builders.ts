@@ -24,11 +24,11 @@ export const mesh = (
 };
 export function materials() {
   const chrome = new T.MeshPhysicalMaterial({
-    color: "#e6deef",
+    color: "#ddd7ed",
     metalness: 1,
-    roughness: 0.2,
+    roughness: 0.13,
     clearcoat: 1,
-    envMapIntensity: 1.25,
+    envMapIntensity: 1.05,
   });
   const dark = new T.MeshStandardMaterial({
     color: "#2a233d",
@@ -49,45 +49,48 @@ export function materials() {
   return { chrome, dark, pearl, glow };
 }
 export type Finishes = ReturnType<typeof materials>;
-export function ribbon(phase = 0) {
-  const points: number[] = [],
-    indices: number[] = [],
-    uv: number[] = [],
-    n = 160,
-    sides = 12;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n,
-      a = t * Math.PI * 2 * 1.2 + phase,
-      r = 1.25 + 0.8 * Math.sin(Math.PI * t);
-    const center = new T.Vector3(
-      Math.cos(a) * r,
-      (t - 0.5) * 7.4,
-      Math.sin(a) * r * 0.72,
-    );
-    const normal = new T.Vector3(Math.cos(a), 0, Math.sin(a)).normalize();
+export function ribbon(phase = 0, height = 9.5, turns = 1.22, widthScale = 1) {
+  const positions = [],
+    uv = [],
+    indices = [],
+    rings = 230,
+    sides = 20;
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings,
+      a = t * Math.PI * 2 * turns + phase,
+      r =
+        1.65 +
+        0.31 * Math.sin(t * 9 + phase) +
+        0.35 * Math.exp(-Math.pow((t - 0.5) * 5, 2)),
+      y = (t - 0.5) * height;
+    const centre = new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r * 0.77);
     const tangent = new T.Vector3(
-      -Math.sin(a) * r * 7.54,
-      7.4,
-      Math.cos(a) * r * 0.72 * 7.54,
+      -Math.sin(a) * r * turns * 6.28,
+      height,
+      Math.cos(a) * r * 0.77 * turns * 6.28,
     ).normalize();
+    const normal = new T.Vector3(Math.cos(a), 0, Math.sin(a)).normalize();
     const binormal = new T.Vector3().crossVectors(tangent, normal).normalize();
+    const width =
+      (0.26 + 0.29 * Math.sin(t * 6.28 + phase) ** 2) *
+      (0.35 + 0.65 * Math.sin(Math.PI * t) ** 0.35);
+    const thick = 0.095 + 0.055 * Math.sin(t * 11 + phase) ** 2;
+    const twist = t * 7 + phase;
     for (let j = 0; j <= sides; j++) {
-      const b = (j / sides) * Math.PI * 2,
-        twist = t * 3.1;
-      const width =
-        (0.15 + 0.19 * Math.sin(Math.PI * t)) *
-        (0.7 + 0.3 * Math.sin(t * 9) ** 2);
-      const u = Math.cos(b) * width,
-        v = Math.sin(b) * 0.07;
-      const p = center
+      const theta = (j / sides) * 6.28;
+      const xx = Math.cos(theta) * width * widthScale,
+        zz = Math.sin(theta) * thick;
+      const u = xx * Math.cos(twist) - zz * Math.sin(twist),
+        v = xx * Math.sin(twist) + zz * Math.cos(twist);
+      const p = centre
         .clone()
-        .addScaledVector(normal, u * Math.cos(twist) - v * Math.sin(twist))
-        .addScaledVector(binormal, u * Math.sin(twist) + v * Math.cos(twist));
-      points.push(p.x, p.y, p.z);
+        .addScaledVector(normal, u)
+        .addScaledVector(binormal, v);
+      positions.push(p.x, p.y, p.z);
       uv.push(j / sides, t);
     }
   }
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < rings; i++)
     for (let j = 0; j < sides; j++) {
       const k = i * (sides + 1) + j;
       indices.push(
@@ -99,12 +102,12 @@ export function ribbon(phase = 0) {
         k + sides + 1,
       );
     }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(points, 3));
-  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
 }
 export function createCity(f: Finishes) {
   const root = new T.Group(),
@@ -307,7 +310,16 @@ export function createEngine(f: Finishes) {
   const root = new T.Group(),
     spiral = new T.Group();
   root.add(spiral);
-  for (let i = 0; i < 2; i++) mesh(ribbon(i * Math.PI), f.chrome, spiral);
+  for (let i = 0; i < 3; i++) {
+    const material = f.chrome.clone();
+    material.transparent = true;
+    const geo = ribbon(i * 2.094, 8.6, 1.08, 0.62),
+      full = ribbon(i * 2.094, 9.5, i === 1 ? 1.08 : 1.22, 1);
+    geo.morphAttributes.position = [full.getAttribute("position")];
+    geo.morphAttributes.normal = [full.getAttribute("normal")];
+    const arm = mesh(geo, material, spiral);
+    arm.morphTargetInfluences![0] = 0;
+  }
   const capProfile = [
     new T.Vector2(0, 0),
     new T.Vector2(0.2, 0),
@@ -318,7 +330,35 @@ export function createEngine(f: Finishes) {
     new T.Vector2(1.05, 0.52),
     new T.Vector2(0, 0.52),
   ];
-  mesh(new T.LatheGeometry(capProfile, 64), f.chrome, root, 0, 3.2, 0);
+  const crownGeometry = new T.LatheGeometry(capProfile, 96),
+    crownPositions = crownGeometry.getAttribute(
+      "position",
+    ) as T.BufferAttribute;
+  for (let i = 0; i < crownPositions.count; i++) {
+    const x = crownPositions.getX(i),
+      z = crownPositions.getZ(i),
+      r = Math.hypot(x, z),
+      a = Math.atan2(z, x),
+      weight = Math.min(1, r / 1.25),
+      flute = 1 + 0.07 * Math.cos(a * 3);
+    crownPositions.setXYZ(
+      i,
+      x * flute,
+      crownPositions.getY(i) + Math.sin(a * 3 + 0.5) * 0.12 * weight,
+      z * flute,
+    );
+  }
+  crownPositions.needsUpdate = true;
+  crownGeometry.computeVertexNormals();
+  mesh(crownGeometry, f.chrome, root, 0, 3.2, 0);
+  mesh(
+    new T.CylinderGeometry(0.045, 0.045, 2.3, 10),
+    f.chrome,
+    root,
+    0,
+    4.7,
+    0,
+  );
   const topLight = mesh(
     new T.CylinderGeometry(0.23, 0.23, 0.025, 32),
     f.glow("#ffdab8", 2),
@@ -436,6 +476,26 @@ export function createEngine(f: Finishes) {
     });
   root.add(fragments);
   fragments.visible = false;
+  const casing = new T.Group();
+  for (const child of [...root.children]) {
+    if (child !== spiral && child !== city.root && child !== fragments) {
+      root.remove(child);
+      casing.add(child);
+    }
+  }
+  const casingMaterials: T.Material[] = [];
+  casing.traverse((object) => {
+    if (object instanceof T.Mesh) {
+      const material = object.material.clone();
+      material.transparent = true;
+      object.material = material;
+      casingMaterials.push(material);
+    }
+  });
+  root.add(casing);
+  const seedMaterial = f.glow("#d3baff", 1.7),
+    seed = mesh(new T.IcosahedronGeometry(0.07, 2), seedMaterial, root);
+  seed.visible = false;
   return {
     root,
     spiral,
@@ -445,6 +505,9 @@ export function createEngine(f: Finishes) {
     topLight,
     fragments,
     fragmentSeeds,
+    casing,
+    casingMaterials,
+    seed,
   };
 }
 const vertex =
@@ -452,14 +515,13 @@ const vertex =
 export function createThread(f: Finishes) {
   const root = new T.Group();
   const curve = new T.CatmullRomCurve3([
-    new T.Vector3(1, 4.8, -2),
-    new T.Vector3(3.6, 3.3, -1),
-    new T.Vector3(3.8, 1.8, 0),
-    new T.Vector3(1.1, 0.5, 1.3),
-    new T.Vector3(-1.6, -1.25, -0.7),
-    new T.Vector3(0.3, -3, 2),
-    new T.Vector3(4.4, -3.6, 0.4),
-    new T.Vector3(8, -4.1, -1),
+    new T.Vector3(0, -3.5, 0),
+    new T.Vector3(-1.8, -4.15, 0.8),
+    new T.Vector3(3.3, -3.8, 0.6),
+    new T.Vector3(5, -1, -0.8),
+    new T.Vector3(5.8, 4.2, 0.3),
+    new T.Vector3(9.4, 4.2, 0),
+    new T.Vector3(12.444, 2.444, 0),
   ]);
   const cableMaterial = f.chrome.clone();
   cableMaterial.transparent = true;
@@ -503,7 +565,25 @@ export function createThread(f: Finishes) {
       "varying vec3 c;uniform float opacity;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(c,exp(-r*r*22.)*.6*opacity);}",
   });
   root.add(new T.Points(geo, dustMat));
-  return { root, signal, dustMat, curve, cableMaterial };
+  const setDestination = (target: T.Vector3) => {
+    curve.points[curve.points.length - 1].copy(target);
+    curve.updateArcLengths();
+    root.children.slice(0, 2).forEach((object, index) => {
+      const cable = object as T.Mesh;
+      cable.geometry.dispose();
+      cable.geometry = new T.TubeGeometry(
+        curve,
+        160,
+        index === 0 ? 0.055 : 0.062,
+        8,
+        false,
+      );
+    });
+    dustMat.uniforms.path.value.forEach((point: T.Vector3, i: number) =>
+      point.copy(curve.getPointAt(i / 95)),
+    );
+  };
+  return { root, signal, dustMat, curve, cableMaterial, setDestination };
 }
 function cardTexture(index: number) {
   const fact = facts[index],
@@ -517,11 +597,22 @@ function cardTexture(index: number) {
   c.fillText(fact.eyebrow, 70, 78);
   c.font = `700 ${index === 0 ? 178 : 270}px Syne`;
   c.fillText(fact.value, 65, index === 0 ? 454 : 492);
-  c.font = "600 39px Space";
+  c.font = "600 60px Space";
   c.fillText(fact.unit, 76, 555);
   c.fillStyle = "#c6bddb";
-  c.font = "400 25px Space";
-  c.fillText(fact.description, 76, 626);
+  c.font = "400 54px Space";
+  const words = fact.description.split(" ");
+  let line = "",
+    row = 0;
+  for (const word of words) {
+    const next = line ? line + " " + word : word;
+    if (c.measureText(next).width > 1000) {
+      c.fillText(line, 76, 626 + row * 60);
+      line = word;
+      row++;
+    } else line = next;
+  }
+  c.fillText(line, 76, 626 + row * 60);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   return texture;
@@ -531,11 +622,11 @@ export function createCard(index: number, f: Finishes) {
   const face = new T.MeshPhysicalMaterial({
     color: index === 2 ? "#223c3b" : "#312743",
     metalness: 0.22,
-    roughness: 0.25,
-    transparent: true,
-    opacity: 0.88,
+    roughness: 0.16,
+    transparent: false,
+    opacity: 1,
     clearcoat: 1,
-    envMapIntensity: 0.45,
+    envMapIntensity: 0.65,
   });
   const body = mesh(
     new RoundedBoxGeometry(3.7, 2.36, 0.075, 3, 0.12),
@@ -576,13 +667,13 @@ export function createCard(index: number, f: Finishes) {
   const nebula = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { time: { value: 0 }, hue: { value: index * 1.1 } },
+    uniforms: { time: { value: 0 }, hue: { value: index * 1.9 } },
     vertexShader: vertex,
     fragmentShader: `varying vec2 vUv;uniform float time,hue;
- float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
- float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
- float fbm(vec2 p){return noise(p)*.55+noise(p*2.03)*.28+noise(p*4.1)*.14;}
- void main(){vec2 q=abs(vUv-.5)-vec2(.457,.427);if(length(max(q,0.))+min(max(q.x,q.y),0.)>.035)discard;vec2 p=vUv*vec2(4.,2.5);float n=fbm(p*2.+vec2(time*.025,hue));float cloud=fbm(p*3.+n*2.+vec2(hue,time*.015));float line=exp(-abs(vUv.y-.72-(fbm(vec2(vUv.x*10.,time*.07+hue))-.5)*.4)*90.);vec3 c=.6+.4*cos(vec3(0.,2.,4.)+hue+n*1.6);gl_FragColor=vec4(c*(cloud*.7+line*2.3),cloud*.25+line*.38);}`,
+ float hash(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+ float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+ float fbm(vec3 p){return noise(p)*.55+noise(p*2.04)*.27+noise(p*4.1)*.13;}
+ void main(){vec2 q=abs(vUv-.5)-vec2(.455,.435);float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.035;if(d>0.)discard;vec2 p=vUv*3.;float n=fbm(vec3(p*1.5,time*.04+hue));float m=fbm(vec3(p*3.+n*3.,time*.04));float streak=pow(max(0.,1.-abs(vUv.y-.55-.13*sin(vUv.x*5.+time*.1+hue)-m*.24)*7.),4.);vec3 c=.55+.45*cos(vec3(0.,2.,4.)+hue+n*2.);gl_FragColor=vec4(c*(.35+streak*1.9),.35+streak*.4);}`,
   });
   mesh(new T.PlaneGeometry(3.66, 2.32), nebula, root, 0, 0, 0.041);
   const text = mesh(
@@ -600,7 +691,7 @@ export function createCard(index: number, f: Finishes) {
   );
   text.renderOrder = 0;
   const art = new T.Group();
-  art.position.set(1, 0.03, 0.32);
+  art.position.set(1.1, 0.18, 0.32);
   root.add(art);
   if (index === 0) {
     for (let j = 0; j < 5; j++) {

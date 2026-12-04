@@ -22,7 +22,7 @@ Open the Local URL printed by Vite. Native scroll unfolds the cage and moves thr
 - Stationary brochure controls, the supplied sponsorship PDF, keyboard focus handling and a registration-information dialog.
 - Self-hosted fonts, shared materials, batched architecture, capped pixel ratio and paused/offscreen rendering suspension.
 
-Only Hero and About are implemented. Tracks, prizes, timeline, registration form, real payment and deployment remain outside this implementation. The registration control announces that details are pending and collects no data.
+Hero, the orbital About journey, the description/brochure handoff and the connected prize mechanism are implemented. Tracks, timeline, registration form, real payment and deployment remain outside this implementation. The registration control announces that details are pending and collects no data.
 
 ## Checks
 
@@ -37,7 +37,7 @@ pnpm test:e2e
 node scripts/check-repository.mjs
 ```
 
-Browser checks cover desktop, laptop, portrait/landscape tablet, phone and phone landscape; they also exercise reverse scroll, fact selection, brochure viewing, reduced motion, keyboard focus and WebGL fallback. Performance budgets in the handoff are targets, not a claim of measured hardware frame rates. Local software-rendered browser checks cannot establish performance on every device.
+Browser checks cover desktop, laptop, portrait/landscape tablet, phone and phone landscape; they also exercise reverse scroll, fact selection, brochure viewing, reduced motion, keyboard focus and WebGL fallback. Performance budgets in the handoff are targets, not a claim of measured hardware frame rates. Browser checks cannot establish performance on every physical device.
 
 ## Team references
 
@@ -46,4 +46,4 @@ Browser checks cover desktop, laptop, portrait/landscape tablet, phone and phone
 - [Approved storyboard and motion plan](docs/storyboard/README.md)
 - [Contribution and merge guide](CONTRIBUTING.md)
 
-Confirmed event facts: 9–10 January 2027, 24 hours, 30 finalist teams and up to four members per team. The ₹70,000 prize pool belongs to the next section. Unconfirmed deadlines and track names must remain pending. This frontend needs no Cloudflare API, server, database or payment integration.
+Confirmed event facts: 9–10 January 2027, 24 hours, 30 finalist teams and up to four members per team. The ₹70,000 prize pool follows the About handoff along the same cable. Unconfirmed deadlines and track names must remain pending. This frontend needs no Cloudflare API, server, database or payment integration.

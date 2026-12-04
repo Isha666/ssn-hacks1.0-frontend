@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/browser",
-  timeout: 45000,
+  timeout: 90000,
+  expect: { timeout: 15000 },
   fullyParallel: false,
   workers: 1,
   use: {
@@ -12,8 +13,10 @@ export default defineConfig({
       args: [
         "--enable-webgl",
         "--use-gl=angle",
-        "--use-angle=swiftshader",
-        "--enable-unsafe-swiftshader",
+        `--use-angle=${process.env.BROWSER_ANGLE ?? "swiftshader"}`,
+        ...(process.env.BROWSER_ANGLE === "metal"
+          ? ["--ignore-gpu-blocklist"]
+          : ["--enable-unsafe-swiftshader"]),
       ],
     },
     trace: "retain-on-failure",

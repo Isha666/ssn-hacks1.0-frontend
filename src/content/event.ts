@@ -11,7 +11,7 @@ export const facts = [
     value: "09–10",
     unit: "JANUARY 2027",
     eyebrow: "SAVE THE DATES",
-    description: "Two days. One extraordinary build.",
+    description: "SSN College of Engineering. Chennai.",
     color: "#c79cff",
   },
   {
@@ -20,7 +20,7 @@ export const facts = [
     value: "24",
     unit: "HOURS TO BUILD",
     eyebrow: "MAKE EVERY SECOND COUNT",
-    description: "From a fresh challenge to a working solution.",
+    description: "Fresh problem statements. Build a working solution at SSN.",
     color: "#bd9dff",
   },
   {
@@ -29,7 +29,7 @@ export const facts = [
     value: "30",
     unit: "FINALIST TEAMS",
     eyebrow: "THE OFFLINE FINALE",
-    description: "Selected through the online PPT screening.",
+    description: "Pitch your idea as a PPT. The top 30 teams advance.",
     color: "#9aefde",
   },
   {
@@ -38,7 +38,7 @@ export const facts = [
     value: "4",
     unit: "MEMBERS · MAXIMUM",
     eyebrow: "BRING YOUR PEOPLE",
-    description: "Different minds. One impossible idea.",
+    description: "Bring your team. Different minds, one impossible idea.",
     color: "#afdff8",
   },
 ] as const;

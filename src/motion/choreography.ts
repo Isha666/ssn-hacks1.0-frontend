@@ -1,25 +1,46 @@
-export const clamp = (v: number, min = 0, max = 1) =>
-  Math.max(min, Math.min(max, v));
+export const clamp = (value: number, min = 0, max = 1) =>
+  Math.max(min, Math.min(max, value));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-export function smooth(a: number, b: number, v: number) {
-  const t = clamp((v - a) / (b - a));
+export function smooth(a: number, b: number, value: number) {
+  const t = clamp((value - a) / (b - a));
   return t * t * (3 - 2 * t);
 }
+export const stops = {
+  home: 0,
+  about: 0.24,
+  date: 0.28,
+  duration: 0.3933333333,
+  finalists: 0.5066666667,
+  members: 0.62,
+  prizes: 0.985,
+} as const;
 export function chapter(p: number) {
   return {
-    hero: 1 - smooth(0.06, 0.2, p),
-    about: smooth(0.2, 0.34, p),
-    opening: smooth(0.12, 0.37, p),
-    cards: smooth(0.28, 0.44, p),
+    hero: 1 - smooth(0.045, 0.17, p),
+    about: smooth(0.13, 0.23, p) * (1 - smooth(0.9, 0.95, p)),
+    opening: smooth(0.64, 0.72, p),
+    cards: smooth(0.075, 0.22, p) * (1 - smooth(0.65, 0.76, p)),
+    dissolve: smooth(0.7, 0.84, p),
+    description: smooth(0.775, 0.82, p) * (1 - smooth(0.89, 0.935, p)),
+    prizes: smooth(0.94, 0.985, p),
   };
 }
 export function cardPhase(p: number) {
-  return clamp((p - 0.4) / 0.6) * 3;
+  return clamp((p - 0.28) / 0.34) * 3;
 }
 export function emphasis(p: number, index: number, selected: number | null) {
   return Math.max(0, 1 - Math.abs((selected ?? cardPhase(p)) - index));
 }
-// Exact critically damped spring step; pointer response stays stable across frame rates.
+export function orbitPose(p: number, index: number) {
+  const angle = (index * Math.PI) / 2 - (cardPhase(p) * Math.PI) / 2;
+  return {
+    angle,
+    x: Math.sin(angle) * (3.15 + (index % 2) * 0.22),
+    y: -0.5 + Math.sin(angle * 0.75 + index * 0.8) * 0.55,
+    z: Math.cos(angle) * 2.65,
+    front: Math.max(0, Math.cos(angle)),
+  };
+}
 export function spring(
   position: number,
   velocity: number,

@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef } from "react";
+import type { MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
   chapter,
-  cardPhase,
-  emphasis,
   mix,
+  orbitPose,
   smooth,
   spring,
 } from "../motion/choreography";
@@ -15,11 +19,14 @@ import {
   createThread,
   disposeTree,
   materials,
-  mesh,
   random,
 } from "./builders";
-import type { MutableRefObject } from "react";
-
+import {
+  atmosphere,
+  reflectiveFloor,
+  sculptureDust,
+  prizeMechanism,
+} from "./FactoryParts";
 export interface MotionModel {
   progress: number;
   selected: number | null;
@@ -34,130 +41,176 @@ interface Props {
   onReady: () => void;
   onFact: (index: number) => void;
 }
-
-function Scene({ model, onReady, onFact }: Props) {
-  const { gl, scene, camera, invalidate, size } = useThree();
-  const interactions = useRef({
-    weights: new Float32Array(4),
-    velocities: new Float32Array(4),
-  });
-  const clock = useRef(0),
+function Factory({ model, onReady, onFact }: Props) {
+  const { gl, scene, camera, size, invalidate } = useThree(),
+    time = useRef(0),
     ready = useRef(false),
-    offset = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
-  const objects = useMemo(() => {
+    warm = useRef({ progress: -1, frames: 0 }),
+    motion = useRef({
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      weights: new Float32Array(4),
+      velocities: new Float32Array(4),
+    });
+  const parts = useMemo(() => {
     const f = materials(),
       root = new T.Group(),
       engine = createEngine(f),
       thread = createThread(f),
       cards = Array.from({ length: 4 }, (_, i) => createCard(i, f));
-    root.add(engine.root, thread.root, ...cards.map((c) => c.root));
-    const heroCableMaterial = f.chrome.clone();
-    heroCableMaterial.transparent = true;
-    const heroCable = mesh(
-      new T.TubeGeometry(
-        new T.CatmullRomCurve3([
-          new T.Vector3(2.6, -3.5, 0.2),
-          new T.Vector3(3.3, -3.8, 0.3),
-          new T.Vector3(5, -3.9, 0.1),
-          new T.Vector3(9, -4.1, 0),
-        ]),
-        64,
-        0.043,
-        7,
-        false,
+    const dust = sculptureDust(
+        engine.spiral,
+        gl.domElement.clientWidth < 650 ? 5000 : 9500,
+        thread.curve,
       ),
-      heroCableMaterial,
-      root,
+      background = atmosphere(),
+      floor = reflectiveFloor(),
+      prize = prizeMechanism(f);
+    root.add(dust.root, engine.seed);
+    root.add(
+      engine.root,
+      thread.root,
+      background.root,
+      floor.root,
+      prize.root,
+      ...cards.map((card) => card.root),
     );
-    const rand = random(),
-      starsGeometry = new T.BufferGeometry(),
-      starPositions = new Float32Array(350 * 3);
-    for (let i = 0; i < 350; i++)
+    prize.root.position.x = 16.8;
+    const rand = random(17),
+      starGeo = new T.BufferGeometry(),
+      starPositions = new Float32Array(420 * 3),
+      starColors = new Float32Array(420 * 3);
+    for (let i = 0; i < 420; i++) {
       starPositions.set(
-        [(rand() - 0.5) * 45, (rand() - 0.5) * 26, -8 - rand() * 12],
+        [(rand() - 0.5) * 55, (rand() - 0.5) * 25, -6 - rand() * 12],
         i * 3,
       );
-    starsGeometry.setAttribute(
-      "position",
-      new T.BufferAttribute(starPositions, 3),
-    );
+      starColors.set(
+        [0.25 + rand() * 0.4, 0.25 + rand() * 0.3, 0.5 + rand() * 0.5],
+        i * 3,
+      );
+    }
+    starGeo.setAttribute("position", new T.BufferAttribute(starPositions, 3));
+    starGeo.setAttribute("color", new T.BufferAttribute(starColors, 3));
     root.add(
       new T.Points(
-        starsGeometry,
+        starGeo,
         new T.PointsMaterial({
-          color: "#c3b3ec",
-          size: 0.014,
+          size: 0.012,
+          vertexColors: true,
           transparent: true,
-          opacity: 0.3,
+          opacity: 0.5,
           depthWrite: false,
         }),
       ),
     );
-    const floorMaterial = new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { time: { value: 0 } },
-      vertexShader:
-        "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:
-        "varying vec2 vUv;uniform float time;void main(){vec2 p=(vUv-.5)*2.;float g=exp(-length(p*vec2(1.,4.))*4.);vec3 c=mix(vec3(.4,.12,.8),vec3(.1,.65,.65),vUv.x);gl_FragColor=vec4(c,g*.22);}",
-    });
-    mesh(
-      new T.PlaneGeometry(30, 8),
-      floorMaterial,
-      root,
-      0,
-      -4.1,
-      -1,
-    ).rotation.x = -Math.PI / 2;
-    // Shared environment generated locally: broad studio reflections, no HDR download.
+    const debris = new T.InstancedMesh(
+        new T.OctahedronGeometry(1, 0),
+        f.chrome,
+        45,
+      ),
+      dummy = new T.Object3D();
+    for (let i = 0; i < 45; i++) {
+      const a = rand() * 6.28,
+        r = 2 + rand() * 4;
+      dummy.position.set(
+        Math.cos(a) * r,
+        -4.4 + rand() * 0.04,
+        Math.sin(a) * r,
+      );
+      dummy.scale.set(
+        0.04 + rand() * 0.1,
+        0.015 + rand() * 0.04,
+        0.04 + rand() * 0.12,
+      );
+      dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+      dummy.updateMatrix();
+      debris.setMatrixAt(i, dummy.matrix);
+    }
+    root.add(debris);
     const studio = new T.Scene();
-    studio.background = new T.Color("#292032");
-    for (const [x, y, z, w, h, power, color] of [
-      [-5, 2, 4, 3, 10, 4, "#f5eaff"],
-      [5, 1, 0, 2, 12, 5, "#ddd1ff"],
-      [0, 7, 1, 8, 3, 5, "#ffffff"],
-      [-4, 0, -5, 2, 10, 3, "#a680ff"],
-      [4, -2, -3, 4, 6, 2, "#a1f4ec"],
-      [0, -4, 4, 8, 1, 2, "#784bdd"],
+    studio.background = new T.Color("#15111e");
+    for (const [x, y, z, w, h, color, power] of [
+      [-5, 2, 4, 2.5, 12, "#f3eaff", 12],
+      [5, 1, 1, 1.4, 11, "#e4ccff", 16],
+      [0, 7, 0, 8, 3, "#ffffff", 10],
+      [-3, 0, -5, 2, 10, "#b8a0ff", 7],
+      [4, -2, -3, 4, 6, "#a1f4ec", 4],
+      [0, -4, 4, 8, 1, "#6b3acc", 3],
+      [0, 2, 7, 1, 9, "#ffffff", 6],
     ] as const) {
-      const panel = new T.Mesh(
+      const box = new T.Mesh(
         new T.PlaneGeometry(w, h),
         new T.MeshBasicMaterial({
-          color: new T.Color(color).multiplyScalar(power),
+          color: new T.Color(color).multiplyScalar(power * 0.24),
           side: T.DoubleSide,
         }),
       );
-      panel.position.set(x, y, z);
-      panel.lookAt(0, 0, 0);
-      studio.add(panel);
+      box.position.set(x, y, z);
+      box.lookAt(0, 0, 0);
+      studio.add(box);
     }
-    const generator = new T.PMREMGenerator(gl),
-      env = generator.fromScene(studio, 0.025, 0.1, 60);
-    generator.dispose();
+    const pmrem = new T.PMREMGenerator(gl),
+      env = pmrem.fromScene(studio, 0.03, 0.1, 60);
+    pmrem.dispose();
     disposeTree(studio);
+    const composer = new EffectComposer(gl);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.055, 0.3, 2.6);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
     return {
       root,
       engine,
       thread,
       cards,
+      dust,
+      background,
+      floor,
+      prize,
       env,
-      heroCable,
-      heroCableMaterial,
-      dummy: new T.Object3D(),
+      composer,
+      bloom,
+      dummy,
     };
-  }, [gl]);
+  }, [gl, scene, camera]);
   useEffect(() => {
-    scene.environment = objects.env.texture;
+    scene.environment = parts.env.texture;
     return () => {
       scene.environment = null;
-      objects.env.dispose();
-      disposeTree(objects.root);
+      parts.env.dispose();
+      parts.floor.floor.getRenderTarget().dispose();
+      parts.composer.dispose();
+      parts.bloom.dispose();
+      disposeTree(parts.root);
     };
-  }, [objects, scene]);
+  }, [parts, scene]);
   useEffect(() => {
+    parts.composer.setPixelRatio(gl.getPixelRatio());
+    parts.composer.setSize(size.width, size.height);
+    parts.background.material.uniforms.aspect.value = size.width / size.height;
+    const portrait = size.width / size.height < 1,
+      phone = size.width < 600,
+      scale = phone ? 0.48 : portrait ? 0.65 : 0.88,
+      center = portrait ? 14 : 16.8;
+    parts.thread.setDestination(
+      new T.Vector3(-4.95 * scale, 3.8 * scale, 0)
+        .applyAxisAngle(new T.Vector3(0, 1, 0), -0.18)
+        .add(new T.Vector3(center, -(phone ? 1.1 : 0.9), 0)),
+    );
+    const attribute = parts.dust.root.geometry.getAttribute(
+      "threadPoint",
+    ) as T.BufferAttribute;
+    const point = new T.Vector3();
+    for (let i = 0; i < attribute.count; i++) {
+      parts.thread.curve.getPointAt(i / (attribute.count - 1), point);
+      attribute.setXYZ(i, point.x, point.y, point.z);
+    }
+    attribute.needsUpdate = true;
     invalidate();
-  }, [size, invalidate]);
+  }, [parts, size, gl, invalidate]);
   useEffect(() => {
     const wake = () => invalidate();
     window.addEventListener("scene-invalidate", wake);
@@ -165,247 +218,271 @@ function Scene({ model, onReady, onFact }: Props) {
   }, [invalidate]);
   useFrame((state, rawDt) => {
     const m = model.current,
-      dt = Math.min(rawDt, 0.04),
       p = m.progress,
-      s = chapter(p);
-    if (!m.paused && !m.reduced && m.visible) clock.current += dt;
-    const t = clock.current,
+      c = chapter(p),
+      dt = Math.min(rawDt, 0.05),
       portrait = size.width / size.height < 1,
       phone = size.width < 600;
-    const { engine, thread, cards } = objects;
-    const springX = spring(
-        offset.current.x,
-        offset.current.vx,
-        m.pointerX * 0.12,
+    if (!m.paused && !m.reduced && m.visible) time.current += dt;
+    const t = time.current;
+    const pointerX = spring(
+        motion.current.x,
+        motion.current.vx,
+        m.reduced ? 0 : m.pointerX,
         dt,
+        7,
       ),
-      springY = spring(
-        offset.current.y,
-        offset.current.vy,
-        m.pointerY * 0.06,
+      pointerY = spring(
+        motion.current.y,
+        motion.current.vy,
+        m.reduced ? 0 : m.pointerY,
         dt,
+        7,
       );
-    offset.current = {
-      x: springX.position,
-      y: springY.position,
-      vx: springX.velocity,
-      vy: springY.velocity,
-    };
-    camera.position.set(0, portrait ? 0.15 : 0.3, portrait ? 15.5 : 14.7);
-    camera.lookAt(0, portrait ? 0 : 0.1, 0);
-    const heroScale = phone ? 0.55 : portrait ? 0.83 : 1;
-    const aboutScale = phone ? 0.24 : portrait ? 0.5 : 0.56;
-    engine.root.scale.setScalar(mix(heroScale, aboutScale, s.opening));
+    motion.current.x = pointerX.position;
+    motion.current.vx = pointerX.velocity;
+    motion.current.y = pointerY.position;
+    motion.current.vy = pointerY.velocity;
+    const gather = smooth(0.09, 0.25, p),
+      travel = smooth(0.89, 0.975, p),
+      scale = phone ? 0.64 : portrait ? 0.86 : 1;
+    const { engine, thread, cards, dust, prize } = parts;
+    engine.root.scale.setScalar(scale);
     engine.root.position.set(
-      mix(
-        phone ? 0.6 : portrait ? 1.6 : 2.2,
-        phone ? 1.8 : portrait ? 1.6 : 1.4,
-        s.opening,
-      ),
-      mix(
-        phone ? -2.55 : portrait ? -1.1 : 0,
-        phone ? 0 : portrait ? 1.5 : 2,
-        s.opening,
-      ),
-      mix(0, -1, s.opening),
+      mix(phone ? 0.55 : portrait ? 1.5 : 2.45, 0, gather),
+      phone
+        ? mix(-2.45, -0.8, gather)
+        : portrait
+          ? mix(-1.2, -0.35, gather)
+          : 0,
+      0,
     );
     engine.root.rotation.set(
-      0.035,
-      mix(-0.2, 0.25, s.opening) + offset.current.x,
-      0.02 + offset.current.y * 0.12,
+      0,
+      mix(0.15 + gather * 0.7, 0, smooth(0.68, 0.8, p)) +
+        motion.current.x * 0.04,
+      (0.07 - Math.sin(p * Math.PI) * 0.12) * (1 - travel),
     );
-    engine.spiral.rotation.y = m.reduced ? 0 : t * 0.025;
-    engine.spiral.scale.setScalar(1 - smooth(0.15, 0.44, p) * 0.2);
-    engine.spiral.visible = p < 0.6;
-    engine.spiral.children.forEach((o) => {
-      if (o instanceof T.Mesh) {
-        o.material.transparent = true;
-        o.material.opacity = 1 - smooth(0.24, 0.58, p);
-      }
+    engine.spiral.rotation.y = t * 0.025 * (1 - c.dissolve);
+    engine.spiral.scale.setScalar(1 - c.dissolve * 0.13);
+    engine.spiral.visible = c.dissolve < 0.999;
+    engine.spiral.children.forEach((object, i) => {
+      const arm = object as T.Mesh<T.BufferGeometry, T.MeshPhysicalMaterial>;
+      arm.material.opacity = (i === 0 ? 1 : gather) * (1 - c.dissolve);
+      arm.morphTargetInfluences![0] = gather;
+      arm.visible = arm.material.opacity > 0.002;
     });
+    const conversion = smooth(0.715, 0.785, p);
+    engine.city.root.scale.setScalar(1 - conversion * 0.985);
+    engine.casingMaterials.forEach((material) => {
+      material.opacity = 1 - smooth(0.755, 0.835, p);
+    });
+    engine.seed.visible = p > 0.715 && p < 0.9;
+    engine.seed.scale.setScalar(
+      Math.sin(conversion * Math.PI * 0.7) * 1.8 + 0.3,
+    );
+    if (p < 0.785)
+      engine.seed.position
+        .copy(engine.root.position)
+        .add(new T.Vector3(0, -0.17 * scale, 0));
+    else
+      engine.seed.position.copy(
+        thread.curve.getPointAt(smooth(0.785, 0.9, p) * 0.55),
+      );
     engine.ribs.forEach((rib, i) => {
       const a = (i * Math.PI) / 3;
       rib.rotation.set(
-        Math.sin(a) * s.opening * 0.47,
+        Math.sin(a) * c.opening * 0.5,
         0,
-        -Math.cos(a) * s.opening * 0.47,
+        -Math.cos(a) * c.opening * 0.5,
       );
+      rib.visible = c.dissolve < 0.85;
     });
     engine.glassParts.forEach((glass, i) => {
       const a = ((i + 0.5) * Math.PI) / 3;
       glass.position.set(
-        Math.cos(a) * s.opening * 0.65,
-        -0.145 + s.opening * Math.sin(a) * 0.2,
-        Math.sin(a) * s.opening * 0.65,
+        Math.cos(a) * c.opening * 0.7,
+        -0.145 + Math.sin(a) * c.opening * 0.3,
+        Math.sin(a) * c.opening * 0.7,
       );
-      glass.rotation.y = s.opening * 0.11;
-      const mat = glass.material as T.MeshPhysicalMaterial;
-      mat.opacity = 0.1 * (1 - s.opening * 0.85);
+      (glass.material as T.MeshPhysicalMaterial).opacity =
+        0.1 * (1 - c.opening);
     });
-    engine.city.root.rotation.y = m.reduced ? 0 : t * 0.045;
+    engine.fragments.visible = false;
+    engine.city.root.rotation.y = t * 0.055;
     engine.city.water.uniforms.time.value = t;
     engine.city.cars.children.forEach((car, i) => {
       const a = t * 0.18 + i * 1.256;
-      car.position.set(
-        Math.cos(a) * (1 + i * 0.025),
-        -0.1 + Math.sin(a * 2) * 0.3,
-        Math.sin(a),
-      );
+      car.position.set(Math.cos(a), -0.1 + Math.sin(a * 2) * 0.3, Math.sin(a));
       car.rotation.y = -a;
     });
-    const threadReveal = smooth(0.12, 0.31, p);
+    dust.root.visible = p > 0.08 && p < 0.98;
+    dust.material.uniforms.time.value = t;
+    dust.material.uniforms.ratio.value = gl.getPixelRatio();
+    dust.material.uniforms.spread.value = smooth(0.7, 0.79, p);
+    dust.material.uniforms.gather.value = smooth(0.79, 0.9, p);
+    const dustGather = dust.material.uniforms.gather.value;
+    dust.root.position
+      .copy(engine.root.position)
+      .multiplyScalar(1 - dustGather);
+    dust.root.scale.setScalar(mix(scale, 1, dustGather));
+    dust.root.rotation.set(
+      engine.root.rotation.x * (1 - dustGather),
+      engine.root.rotation.y * (1 - dustGather),
+      engine.root.rotation.z * (1 - dustGather),
+    );
+    dust.material.uniforms.opacity.value =
+      (0.03 + Math.sin(c.dissolve * Math.PI) * 0.35) *
+      (1 - smooth(0.92, 0.99, p));
+    const threadReveal = smooth(0.8, 0.9, p);
+    thread.root.visible = p > 0.71;
     thread.cableMaterial.opacity = threadReveal;
     thread.signal.uniforms.opacity.value = threadReveal;
-    thread.dustMat.uniforms.opacity.value = threadReveal;
-    objects.heroCableMaterial.opacity = 1 - threadReveal;
-    objects.heroCable.visible = threadReveal < 1;
-    const scatter = smooth(0.15, 0.4, p);
-    engine.fragments.visible = p > 0.15 && p < 0.5;
-    engine.fragmentSeeds.forEach((v, i) => {
-      objects.dummy.position.copy(v).multiplyScalar(1 + scatter * 0.6);
-      objects.dummy.position.y += scatter * Math.sin(i) * 0.5;
-      objects.dummy.scale.setScalar(
-        Math.sin(scatter * Math.PI) * (0.45 + (i % 4) * 0.2),
-      );
-      objects.dummy.rotation.set(scatter * i * 0.07, scatter * i * 0.1, 0);
-      objects.dummy.updateMatrix();
-      engine.fragments.setMatrixAt(i, objects.dummy.matrix);
-    });
-    engine.fragments.instanceMatrix.needsUpdate = true;
-    thread.root.visible = true;
-    thread.root.scale.setScalar(portrait ? 0.72 : 1);
-    thread.root.position.set(portrait ? -0.5 : 0, portrait ? -0.9 : 0, 0);
-    thread.root.rotation.z = portrait ? -0.13 : 0;
     thread.signal.uniforms.time.value = t;
     thread.dustMat.uniforms.time.value = t;
-    let interactionActive = false,
-      totalInteraction = 0;
-    for (let i = 0; i < 4; i++) {
-      const target = m.selected === i ? 1 : 0;
-      const next = m.reduced
-        ? { position: target, velocity: 0 }
-        : spring(
-            interactions.current.weights[i],
-            interactions.current.velocities[i],
-            target,
-            dt,
-            12,
-          );
-      interactions.current.weights[i] = next.position;
-      interactions.current.velocities[i] = next.velocity;
-      totalInteraction += next.position;
-      interactionActive ||=
+    thread.dustMat.uniforms.opacity.value = threadReveal;
+    let settling = false;
+    cards.forEach((card, i) => {
+      const target = m.selected === i ? 1 : 0,
+        next = m.reduced
+          ? { position: target, velocity: 0 }
+          : spring(
+              motion.current.weights[i],
+              motion.current.velocities[i],
+              target,
+              dt,
+              10,
+            );
+      motion.current.weights[i] = next.position;
+      motion.current.velocities[i] = next.velocity;
+      settling ||=
         Math.abs(next.position - target) > 0.001 ||
         Math.abs(next.velocity) > 0.001;
-    }
-    totalInteraction = Math.min(1, totalInteraction);
-    const entrance = s.cards;
-    cards.forEach((card, i) => {
-      const focus = Math.min(
-          1,
-          emphasis(p, i, null) * (1 - totalInteraction) +
-            interactions.current.weights[i],
-        ),
-        phase = m.reduced ? 0 : Math.sin(t * 0.24 + i * 1.7) * 0.07;
-      let x: number, y: number, z: number, scale: number;
+      const orbit = orbitPose(p, i),
+        blend = smooth(0.075, 0.23, p),
+        leave = smooth(0.65, 0.76, p),
+        focus = next.position;
+      const initial = [
+        [-1.55, -2.25, 1.9, -0.12],
+        [1.9, -2.35, 2.4, 0.07],
+        [5.15, -1.7, 0.35, -0.3],
+        [2.8, 1.9, -2, -0.15],
+      ][i];
+      let x = mix(initial[0], orbit.x, blend),
+        y = mix(initial[1], orbit.y, blend),
+        z = mix(initial[2], orbit.z, blend),
+        s = mix(0.9, 1.08, blend);
+      x = mix(x, x * 0.92, focus * 0.4);
+      z += focus * 0.25;
+      y += Math.sin(t * 0.2 + i) * 0.045 * (m.reduced ? 0 : 1);
       if (phone) {
-        const selected = interactions.current.weights.reduce(
-          (sum, w, i) => sum + w * i,
-          cardPhase(p) * (1 - totalInteraction),
-        );
-        const delta = i - selected;
-        const weight = Math.max(0, 1 - Math.abs(delta));
-        x = delta * 1.55;
-        y = -1.35 + Math.abs(delta) * 0.5;
-        z = -2.5 + weight * 4.5;
-        scale = 0.64 + weight * 0.32;
+        x *= 0.7;
+        y = mix(-3.25, orbit.y - 1.15, blend);
+        s *= mix(0.67, 1.0, orbit.front);
+        z *= 0.68;
       } else if (portrait) {
-        const initial = [
-          [-1.3, -1.4, 0],
-          [0.5, -2.1, 1.7],
-          [1.9, -0.5, -1.1],
-          [1.9, 1.1, -2],
-        ][i];
-        x = initial[0] + Math.sin(i * 1.7 + p * 1.8) * 0.16;
-        x = mix(x, 0.5, focus * 0.35);
-        y = mix(initial[1], -1.9, focus * 0.65);
-        z = mix(initial[2], 2.1, focus);
-        scale = 0.76 + focus * 0.08;
-      } else {
-        const initial = [
-          [-1.25, -1.1, -0.4],
-          [1.75, -1.65, 1.3],
-          [5, -0.65, -1.2],
-          [4.6, 1.65, -2],
-        ][i];
-        x = initial[0] + Math.sin(i * 1.7 + p * 2) * 0.35;
-        x = mix(x, 2.3, focus * 0.65);
-        y = mix(initial[1], -1.3, focus * 0.8);
-        z = mix(initial[2], 2.1, focus);
-        scale = 0.98 + focus * 0.23;
+        x *= 0.87;
+        y -= 0.7;
+        s *= 0.88;
       }
-      if (!portrait && size.width < 1150) {
-        x += 1.15;
-        scale *= 0.82;
-      }
-      card.root.visible = entrance > 0.005;
-      card.root.position.set(
-        x,
-        y + phase + (1 - entrance) * -3,
-        z - (1 - entrance) * 5,
-      );
-      card.root.scale.setScalar(scale * entrance);
+      card.root.position.set(x, y + leave * 5, z - leave * 4);
       card.root.rotation.set(
-        0.025 + phase * 0.25,
-        (phone ? 0 : [0.13, -0.06, -0.19, -0.2][i]) * (1 - focus * 0.7) +
-          offset.current.x * 0.1,
-        phone ? 0 : Math.sin(i * 2.4) * 0.035,
+        0.035 + Math.sin(t * 0.2 + i) * 0.015,
+        mix(initial[3], Math.sin(orbit.angle) * 0.3, blend) * (1 - focus * 0.8),
+        Math.sin(orbit.angle) * 0.04 * blend,
       );
-      card.art.rotation.y = t * (i === 1 ? 0.09 : 0.14) + i * 0.3;
-      card.art.rotation.z = Math.sin(t * 0.2 + i) * 0.07;
+      card.root.scale.setScalar(s * smooth(0.07, 0.22, p) * (1 - leave * 0.45));
+      card.root.visible = p > 0.07 && leave < 0.999;
+      card.art.rotation.set(
+        0.04,
+        t * 0.15 + i * 0.3,
+        Math.sin(t * 0.2 + i) * 0.08,
+      );
       card.nebula.uniforms.time.value = t;
     });
+    prize.root.visible = travel > 0.005;
+    prize.root.scale.setScalar(phone ? 0.48 : portrait ? 0.65 : 0.88);
+    prize.root.position.y = phone ? -1.1 : -0.9;
+    prize.root.position.x = portrait ? 14 : 16.8;
+    prize.root.rotation.y = -0.18;
+    prize.letters.forEach((letter, i) => {
+      letter.rotation.x =
+        (m.reduced ? 0 : Math.sin(t * 0.55 + i * 0.45) * 0.045) +
+        (1 - travel) * 0.4;
+      letter.position.z = Math.sin(i * 1.9) * (1 - travel) * 1.6;
+    });
+    parts.background.material.uniforms.time.value = t;
+    parts.background.material.uniforms.warmth.value = c.prizes;
+    parts.floor.mist.uniforms.time.value = t;
+    parts.floor.mist.uniforms.warmth.value = c.prizes;
+    const cameraX =
+        travel * 14 +
+        Math.sin(p * 5.3) * 0.6 * (1 - travel) +
+        motion.current.x * 0.12,
+      cameraY =
+        mix(mix(phone ? 4.5 : 6.0, 1.2, gather), 1.3, travel) +
+        Math.sin(p * Math.PI) * 0.15;
+    camera.position.set(
+      cameraX,
+      cameraY - (phone ? 0 : motion.current.y * 0.08),
+      mix(15.5 - Math.sin(p * Math.PI) * 1.5, 14.5, travel),
+    );
+    camera.lookAt(travel * 14, phone ? -0.25 : 0.2, 0);
+    if (Math.abs(warm.current.progress - p) > 0.00001) {
+      warm.current.progress = p;
+      warm.current.frames = 3;
+    }
+    parts.composer.render();
+    if (warm.current.frames > 0) {
+      warm.current.frames--;
+      if (m.visible) state.invalidate();
+    }
     if (!ready.current) {
       ready.current = true;
       onReady();
     }
-    if (m.visible && !m.reduced && (!m.paused || interactionActive))
-      state.invalidate();
-  });
+    if (m.visible && !m.reduced && (!m.paused || settling)) state.invalidate();
+  }, 1);
   return (
     <>
-      <hemisphereLight args={["#cfc1f5", "#171026", 1.2]} />
-      <directionalLight position={[-4, 6, 7]} intensity={2.8} color="#e8dfff" />
+      <hemisphereLight args={["#d4c5ff", "#1c102b", 1.2]} />
+      <directionalLight position={[-4, 7, 7]} intensity={3} color="#eee7ff" />
       <pointLight
-        position={[4, 1, 3]}
-        intensity={30}
-        color="#b480ff"
-        distance={16}
+        position={[3, 1, 4]}
+        intensity={24}
+        color="#b07aff"
+        distance={18}
       />
       <pointLight
-        position={[-3, -2, 2]}
-        intensity={22}
-        color="#91e9e0"
-        distance={14}
+        position={[5, -2, -2]}
+        intensity={20}
+        color="#84ffec"
+        distance={15}
+      />
+      <pointLight
+        position={[14, 1, 4]}
+        intensity={24}
+        color="#ffcf92"
+        distance={18}
       />
       <primitive
-        object={objects.root}
+        object={parts.root}
         dispose={null}
         onPointerOver={(e: {
           object: T.Object3D;
           stopPropagation: () => void;
         }) => {
-          const i = objects.cards.findIndex((c) => {
+          const index = parts.cards.findIndex((card) => {
             let o: T.Object3D | null = e.object;
             while (o) {
-              if (o === c.root) return true;
+              if (o === card.root) return true;
               o = o.parent;
             }
             return false;
           });
-          if (i >= 0) {
+          if (index >= 0) {
             e.stopPropagation();
-            model.current.selected = i;
+            model.current.selected = index;
             invalidate();
           }
         }}
@@ -414,17 +491,17 @@ function Scene({ model, onReady, onFact }: Props) {
           invalidate();
         }}
         onClick={(e: { object: T.Object3D; stopPropagation: () => void }) => {
-          const i = objects.cards.findIndex((c) => {
+          const index = parts.cards.findIndex((card) => {
             let o: T.Object3D | null = e.object;
             while (o) {
-              if (o === c.root) return true;
+              if (o === card.root) return true;
               o = o.parent;
             }
             return false;
           });
-          if (i >= 0) {
+          if (index >= 0) {
             e.stopPropagation();
-            onFact(i);
+            onFact(index);
             invalidate();
           }
         }}
@@ -433,23 +510,23 @@ function Scene({ model, onReady, onFact }: Props) {
   );
 }
 export default function Experience(props: Props) {
-  const dpr =
-    typeof window === "undefined"
-      ? 1
-      : Math.min(window.devicePixelRatio, window.innerWidth < 900 ? 1.25 : 1.5);
   return (
     <Canvas
       frameloop="demand"
-      dpr={dpr}
-      camera={{ fov: 38, near: 0.1, far: 80 }}
-      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      dpr={[1, typeof window !== "undefined" && innerWidth < 900 ? 1.25 : 1.5]}
+      camera={{ fov: 39, near: 0.1, far: 100 }}
+      gl={{
+        alpha: false,
+        antialias: true,
+        powerPreference: "high-performance",
+      }}
       onCreated={({ gl }) => {
         gl.toneMapping = T.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 0.82;
-        gl.setClearColor("#111020", 0);
+        gl.toneMappingExposure = 0.72;
+        gl.setClearColor("#090914");
       }}
     >
-      <Scene {...props} />
+      <Factory {...props} />
     </Canvas>
   );
 }

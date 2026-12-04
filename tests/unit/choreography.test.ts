@@ -1,29 +1,47 @@
 import { describe, it, expect } from "vitest";
-import { chapter, emphasis, spring } from "../../src/motion/choreography";
-describe("reversible scene choreography", () => {
-  it("preserves the closed readable opening and fully revealed About state", () => {
-    expect(chapter(0)).toEqual({ hero: 1, about: 0, opening: 0, cards: 0 });
-    expect(chapter(1)).toEqual({ hero: 0, about: 1, opening: 1, cards: 1 });
-  });
-  it("keeps visible content through the handover without a black-frame gap", () => {
+import {
+  chapter,
+  orbitPose,
+  spring,
+  stops,
+} from "../../src/motion/choreography";
+describe("the continuous factory journey", () => {
+  it("starts with the intro and ends at the reward, without an empty intermediate stage", () => {
+    expect(chapter(0).hero).toBe(1);
+    expect(chapter(0).dissolve).toBe(0);
+    expect(chapter(1).prizes).toBe(1);
     for (let p = 0; p <= 1; p += 0.005) {
       const c = chapter(p);
-      expect(c.hero > 0 || c.about > 0 || c.opening > 0).toBe(true);
-      expect(c.opening).toBeGreaterThanOrEqual(0);
-      expect(c.opening).toBeLessThanOrEqual(1);
+      expect(c.hero + c.cards + c.dissolve + c.prizes).toBeGreaterThan(0);
     }
   });
-  it("maps scroll to each fact and allows explicit accessible selection", () => {
-    expect(emphasis(0.4, 0, null)).toBe(1);
-    expect(emphasis(0.6, 1, null)).toBeCloseTo(1);
-    expect(emphasis(0.8, 2, null)).toBeCloseTo(1);
-    expect(emphasis(1, 3, null)).toBe(1);
-    expect(emphasis(0.5, 3, 3)).toBe(1);
+  it("brings each fact to the foreground at its own point along the helix", () => {
+    for (let i = 0; i < 4; i++) {
+      const p = stops.date + (i * (stops.members - stops.date)) / 3,
+        pose = orbitPose(p, i);
+      expect(pose.x).toBeCloseTo(0, 6);
+      expect(pose.z).toBeCloseTo(2.65, 6);
+      expect(pose.front).toBeCloseTo(1, 6);
+    }
   });
-  it("has a frame-rate-independent pointer spring without overshoot", () => {
-    const once = spring(0, 0, 1, 1 / 30);
-    const half = spring(0, 0, 1, 1 / 60);
-    const twice = spring(half.position, half.velocity, 1, 1 / 60);
+  it("passes cards behind the structure and reverses without changing their paths", () => {
+    const p = stops.date;
+    expect(orbitPose(p, 2).z).toBeLessThan(0);
+    const before = orbitPose(0.45, 1);
+    for (const value of [0.6, 0.8, 1, 0.7, 0.45]) orbitPose(value, 1);
+    expect(orbitPose(0.45, 1)).toEqual(before);
+  });
+  it("retains the closed globe through the facts before the description handoff", () => {
+    expect(chapter(stops.members).opening).toBe(0);
+    expect(chapter(stops.members).dissolve).toBe(0);
+    expect(chapter(0.845).description).toBe(1);
+    expect(chapter(0.845).opening).toBe(1);
+    expect(chapter(0.845).prizes).toBe(0);
+  });
+  it("settles pointer motion consistently at different frame rates without overshoot", () => {
+    const once = spring(0, 0, 1, 1 / 30),
+      half = spring(0, 0, 1, 1 / 60),
+      twice = spring(half.position, half.velocity, 1, 1 / 60);
     expect(twice.position).toBeCloseTo(once.position, 8);
     expect(twice.velocity).toBeCloseTo(once.velocity, 8);
     expect(once.position).toBeGreaterThan(0);
