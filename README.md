@@ -26,6 +26,7 @@ Open the Local URL printed by Vite. Native scroll unfolds the cage and moves thr
 - An opening brochure folio with stationary controls, the supplied sponsorship PDF, keyboard focus handling and a registration-information dialog.
 - Reversible portal membranes at section boundaries, with gentle conduit deformation and a matching camera anchor.
 - A fixed light count, upfront shader/texture/geometry warm-up, and measured card ink bounds.
+- Submission, FAQ and Contact continue the descent below the prizes: one lazily loaded shaft scene with three stacked stations joined by a spiralling cable. The Uplink Forge charges a capsule as the four-step submission console fills and launches it on transmit (demo receipt with SHA-256 seal and downloadable manifest; nothing is uploaded). The Oracle turns the selected question token toward the viewer; the Signal Loop pulses on contact actions.
 - Self-hosted fonts, shared materials, batched architecture, capped pixel ratio and paused/offscreen rendering suspension.
 
 Hero, the orbital About journey, the description/brochure handoff and the connected prize mechanism are implemented. Tracks, timeline, registration form, real payment and deployment remain outside this implementation. The registration control announces that details are pending and collects no data.

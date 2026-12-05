@@ -14,6 +14,8 @@ import { useGSAP } from "@gsap/react";
 import { event, facts } from "./content/event";
 import { cardPhase, chapter, stops, smooth } from "./motion/choreography";
 import { defaultView } from "./scene/SceneInput";
+import Afterword from "./features/Afterword";
+import "./features/afterword.css";
 import type { MotionModel } from "./scene/Experience";
 const Experience = lazy(() => import("./scene/Experience"));
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -62,7 +64,8 @@ export default function App() {
     [dialogType, setDialogType] = useState<"brochure" | "registration">(
       "brochure",
     ),
-    [dialogOpen, setDialogOpen] = useState(false);
+    [dialogOpen, setDialogOpen] = useState(false),
+    [late, setLate] = useState<string | null>(null);
   const model = useRef<MotionModel>({
     progress: 0,
     selected: null,
@@ -271,6 +274,26 @@ export default function App() {
       return () => clearTimeout(id);
     }
   }, [navigate]);
+  useEffect(() => {
+    // Track the post-journey sections for the header's current-location marker.
+    const ids = ["submit", "faq", "contact"];
+    const seen = new Map<string, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          seen.set(entry.target.id, entry.isIntersecting);
+        setLate(ids.filter((id) => seen.get(id)).at(-1) ?? null);
+      },
+      { rootMargin: "-45% 0px -45% 0px" },
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+  const current = (name: string) =>
+    (late ? late === name : section === name) ? "location" : undefined;
   const open = (type: "brochure" | "registration") => {
     setDialogType(type);
     setDialogOpen(true);
@@ -288,7 +311,7 @@ export default function App() {
       >
         Skip to hackathon details
       </a>
-      <header className="site-header">
+      <header className={`site-header ${late ? "solid" : ""}`}>
         <a
           className="wordmark"
           href="#home"
@@ -304,7 +327,7 @@ export default function App() {
         <nav aria-label="Main navigation">
           <a
             href="#about"
-            aria-current={section === "about" ? "location" : undefined}
+            aria-current={current("about")}
             onClick={(e) => {
               e.preventDefault();
               navigate(stops.about, "about");
@@ -314,13 +337,30 @@ export default function App() {
           </a>
           <a
             href="#prizes"
-            aria-current={section === "prizes" ? "location" : undefined}
+            aria-current={current("prizes")}
             onClick={(e) => {
               e.preventDefault();
               navigate(stops.prizes, "prizes");
             }}
           >
             Prizes
+          </a>
+          <a
+            className="nav-extra"
+            href="#submit"
+            aria-current={current("submit")}
+          >
+            Submit
+          </a>
+          <a className="nav-extra" href="#faq" aria-current={current("faq")}>
+            FAQ
+          </a>
+          <a
+            className="nav-extra"
+            href="#contact"
+            aria-current={current("contact")}
+          >
+            Contact
           </a>
           <button className="pill small" onClick={() => open("registration")}>
             Register
@@ -610,6 +650,11 @@ export default function App() {
           </div>
         </div>
       </main>
+      <Afterword
+        paused={paused}
+        reduced={reduced}
+        onBrochure={() => open("brochure")}
+      />
       <dialog
         ref={dialog}
         className="information-dialog"
