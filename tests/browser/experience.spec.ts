@@ -40,7 +40,9 @@ for (const viewport of viewports)
       const box = await page.locator(selector).boundingBox();
       expect(box).toBeTruthy();
       expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
+      expect(box!.x + box!.width, selector).toBeLessThanOrEqual(
+        viewport.width + 1,
+      );
       expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
     }
     await expect(page.locator(".webgl canvas")).toHaveAttribute(
@@ -90,7 +92,9 @@ for (const viewport of viewports)
     for (const selector of [".section-description", ".brochure-actions"]) {
       const box = await page.locator(selector).boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
+      expect(box!.x + box!.width, selector).toBeLessThanOrEqual(
+        viewport.width + 1,
+      );
       expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height + 1);
     }
     await page.waitForFunction(

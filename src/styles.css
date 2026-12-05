@@ -2207,3 +2207,14 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   opacity: 1;
   transform: none;
 }
+
+@media (max-width: 600px) {
+  .site-header {
+    gap: 12px;
+  }
+}
+@media (max-width: 340px) {
+  .site-header {
+    gap: 7px;
+  }
+}
