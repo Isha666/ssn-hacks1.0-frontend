@@ -12,7 +12,14 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { event, facts } from "./content/event";
-import { cardPhase, chapter, stops, smooth } from "./motion/choreography";
+import {
+  cardPhase,
+  chapter,
+  stops,
+  smooth,
+  trackProgress,
+  trackStop,
+} from "./motion/choreography";
 import { defaultView } from "./scene/SceneInput";
 import type { MotionModel } from "./scene/Experience";
 const Experience = lazy(() => import("./scene/Experience"));
@@ -46,6 +53,7 @@ export default function App() {
     hero = useRef<HTMLElement>(null),
     about = useRef<HTMLElement>(null),
     prizes = useRef<HTMLElement>(null),
+    tracks = useRef<HTMLElement>(null),
     description = useRef<HTMLDivElement>(null),
     brochure = useRef<HTMLDivElement>(null),
     pagination = useRef<HTMLDivElement>(null),
@@ -59,6 +67,7 @@ export default function App() {
     [fontsReady, setFontsReady] = useState(false),
     [section, setSection] = useState("home"),
     [activeFact, setActiveFact] = useState(0),
+    [activeTrack, setActiveTrack] = useState(0),
     [dialogType, setDialogType] = useState<"brochure" | "registration">(
       "brochure",
     ),
@@ -66,6 +75,7 @@ export default function App() {
   const model = useRef<MotionModel>({
     progress: 0,
     selected: null,
+    trackSelected: null,
     pointerX: 0,
     pointerY: 0,
     paused: reduced,
@@ -88,7 +98,9 @@ export default function App() {
               ? "home"
               : hash === "prizes"
                 ? "prize-fallback"
-                : "facts",
+                : hash === "tracks"
+                  ? "tracks"
+                  : "facts",
           )
           ?.scrollIntoView({ behavior: "instant" });
         return;
@@ -96,20 +108,22 @@ export default function App() {
       ScrollTrigger.refresh();
       const top = journey.current.getBoundingClientRect().top + scrollY,
         range = journey.current.offsetHeight - innerHeight;
-      const destination = top + Math.max(1, range) * progress;
+      const destination = top + Math.max(1, range) * (progress / 1.58);
       // Navbar routes enter at the relevant threshold instead of flying through every chapter.
       const entry =
         hash === "prizes"
           ? 0.86
-          : hash === "about" && progress === stops.about
-            ? 0.08
-            : progress;
+          : hash === "tracks"
+            ? 1.01
+            : hash === "about" && progress === stops.about
+              ? 0.08
+              : progress;
       if (!reduced && entry !== progress) {
         window.scrollTo({
-          top: top + Math.max(1, range) * entry,
+          top: top + Math.max(1, range) * (entry / 1.58),
           behavior: "instant",
         });
-        const scroll = { y: top + Math.max(1, range) * entry };
+        const scroll = { y: top + Math.max(1, range) * (entry / 1.58) };
         navigationTween.current = gsap.to(scroll, {
           y: destination,
           duration: 1.05,
@@ -127,7 +141,10 @@ export default function App() {
     [failed, reduced],
   );
   useEffect(() => {
-    const cancel = () => navigationTween.current?.kill();
+    const cancel = () => {
+      navigationTween.current?.kill();
+      model.current.trackSelected = null;
+    };
     window.addEventListener("wheel", cancel, { passive: true });
     window.addEventListener("touchstart", cancel, { passive: true });
     return () => {
@@ -216,6 +233,7 @@ export default function App() {
         el.style.setProperty("--hero", String(c.hero));
         el.style.setProperty("--about", String(c.about));
         el.style.setProperty("--prizes", String(c.prizes));
+        el.style.setProperty("--tracks", String(trackProgress(p)));
         el.style.setProperty("--description", String(c.description));
         el.style.setProperty("--folio-open", String(smooth(0.8, 0.865, p)));
         el.style.setProperty("--cards", String(c.cards));
@@ -224,10 +242,24 @@ export default function App() {
         el.dataset.progress = p.toFixed(3);
         el.dataset.orbit = cardPhase(p).toFixed(3);
         el.dataset.dissolve = c.dissolve.toFixed(3);
-        const current = p < 0.17 ? "home" : p < 0.94 ? "about" : "prizes";
+        const current =
+          p < 0.17
+            ? "home"
+            : p < 0.94
+              ? "about"
+              : p < 1.02
+                ? "prizes"
+                : "tracks";
         el.dataset.chapter = current;
         setSection(current);
         setActiveFact(Math.round(cardPhase(p)));
+        const trackLocal = trackProgress(p);
+        setActiveTrack(
+          Math.max(
+            0,
+            Math.min(4, Math.round(((trackLocal - 0.18) / 0.64) * 4)),
+          ),
+        );
         if (hero.current) {
           hero.current.inert = c.hero < 0.1;
           hero.current.setAttribute("aria-hidden", String(c.hero < 0.1));
@@ -240,10 +272,15 @@ export default function App() {
           prizes.current.inert = c.prizes < 0.3;
           prizes.current.setAttribute("aria-hidden", String(c.prizes < 0.3));
         }
+        if (tracks.current) {
+          const visible = trackProgress(p) > 0.12;
+          tracks.current.inert = !visible;
+          tracks.current.setAttribute("aria-hidden", String(!visible));
+        }
         wake();
       };
       gsap.to(model.current, {
-        progress: 1,
+        progress: 1.58,
         ease: "none",
         onUpdate: sync,
         scrollTrigger: {
@@ -262,10 +299,22 @@ export default function App() {
     { scope: journey, dependencies: [reduced, failed], revertOnUpdate: true },
   );
   useEffect(() => {
-    if (location.hash === "#about" || location.hash === "#prizes") {
+    if (
+      location.hash === "#about" ||
+      location.hash === "#prizes" ||
+      location.hash === "#tracks"
+    ) {
       const key = location.hash.slice(1),
         id = setTimeout(
-          () => navigate(key === "about" ? stops.about : stops.prizes, key),
+          () =>
+            navigate(
+              key === "about"
+                ? stops.about
+                : key === "tracks"
+                  ? stops.tracks
+                  : stops.prizes,
+              key,
+            ),
           180,
         );
       return () => clearTimeout(id);
@@ -321,6 +370,16 @@ export default function App() {
             }}
           >
             Prizes
+          </a>
+          <a
+            href="#tracks"
+            aria-current={section === "tracks" ? "location" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate(stops.tracks, "tracks");
+            }}
+          >
+            Tracks
           </a>
           <button className="pill small" onClick={() => open("registration")}>
             Register
@@ -507,6 +566,75 @@ export default function App() {
               ₹70,000
             </div>
           </section>
+          <section
+            className="tracks-ui"
+            ref={tracks}
+            aria-labelledby="tracks-title"
+            aria-hidden="true"
+            inert
+          >
+            <div className="tracks-heading">
+              <p className="eyebrow">THE NEXT FRONTIER</p>
+              <h2 id="tracks-title">
+                Find your
+                <br />
+                next frontier.
+              </h2>
+              <p className="tracks-subtitle">
+                Five directions. One impossible build.
+              </p>
+            </div>
+            <div className="tracks-detail" aria-live="polite">
+              <p className="eyebrow">
+                TRACK {String(activeTrack + 1).padStart(2, "0")}
+              </p>
+              <h3>
+                Official track name
+                <br />
+                to be announced
+              </h3>
+              <p>
+                Track details are being confirmed. Select another bay to explore
+                the gallery.
+              </p>
+              <div
+                className="track-selectors"
+                role="group"
+                aria-label="Choose a track"
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                  e.preventDefault();
+                  const next =
+                    (activeTrack + (e.key === "ArrowRight" ? 1 : 4)) % 5;
+                  model.current.trackSelected = next;
+                  navigate(trackStop(next), "tracks");
+                  (e.currentTarget.children[next] as HTMLButtonElement).focus();
+                }}
+              >
+                {Array.from({ length: 5 }, (_, i) => (
+                  <button
+                    key={i}
+                    aria-label={`Track ${String(i + 1).padStart(2, "0")}`}
+                    aria-pressed={activeTrack === i}
+                    onPointerEnter={() => {
+                      model.current.trackSelected = i;
+                      wake();
+                    }}
+                    onFocus={() => {
+                      model.current.trackSelected = i;
+                      wake();
+                    }}
+                    onClick={() => {
+                      model.current.trackSelected = i;
+                      navigate(trackStop(i), "tracks");
+                    }}
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
           <aside className="chapter-nav" aria-label="Journey sections">
             <a
               href="#home"
@@ -537,6 +665,16 @@ export default function App() {
               }}
             >
               The reward
+            </a>
+            <a
+              href="#tracks"
+              aria-current={section === "tracks" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(stops.tracks, "tracks");
+              }}
+            >
+              The tracks
             </a>
           </aside>
           <div className="scene-controls" aria-label="3D model controls">
@@ -592,7 +730,9 @@ export default function App() {
                 ? "SCROLL TO UNFOLD"
                 : section === "about"
                   ? "SCROLL AROUND THE HELIX"
-                  : "KEEP BUILDING THE IMPOSSIBLE"}
+                  : section === "tracks"
+                    ? "EXPLORE THE TRACK GALLERY"
+                    : "KEEP BUILDING THE IMPOSSIBLE"}
             </span>
             <button
               className="motion-toggle"

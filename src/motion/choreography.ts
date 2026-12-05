@@ -13,7 +13,11 @@ export const stops = {
   finalists: 0.5066666667,
   members: 0.62,
   prizes: 0.985,
+  tracks: 1.02,
 } as const;
+export const trackProgress = (progress: number) =>
+  clamp((progress - 1.02) / 0.56);
+export const trackStop = (index: number) => 1.02 + (0.18 + index * 0.16) * 0.56;
 export function chapter(p: number) {
   return {
     hero: 1 - smooth(0.045, 0.17, p),

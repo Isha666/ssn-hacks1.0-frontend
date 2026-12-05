@@ -22,7 +22,7 @@ The runtime baseline documented here is the `main` implementation at `8a64542`. 
 | About facts | Implemented | Four independent landscape cards moving down a pitched helical path. |
 | Description and brochure | Implemented | Readable pitch, receding source globe, large scroll-opening book mounted to the conduit at both ends. |
 | Prizes | Implemented | Silver/copper apparatus, falling suspended ₹70,000 numerals, contacting pendulums and cursor-responsive coins. |
-| Tracks | Planned construction below | A curved, physically connected gallery wall with five independently animated specimens. |
+| Tracks | Implemented | A curved, physically connected gallery wall with five independently animated specimens and pending official labels. |
 | Timeline and live clock | Planned construction below | Three calendar rollers, a real clock/countdown and a projected tesseract. |
 | Registration | Planned construction below | Stable form on a flexible sheet, filling ink reservoir and a physical one-second receipt feed. |
 | Contact | Planned construction below | A grounded chrome signal-loop sculpture, terminating the cable. |
@@ -219,7 +219,7 @@ Scroll changes the coin field's phase and transient curvature/stretch, so the fi
 
 ## 10. Tracks: build a curved specimen gallery
 
-**Planned, not implemented.** Reference: [Tracks wall](storyboard/04-tracks-wall.png). This section's identity is the real curved wall, not floating About cards with renamed text.
+Reference: [Tracks wall](storyboard/04-tracks-wall.png). Implemented in `src/scene/Tracks.ts`, `src/motion/choreography.ts` and the Tracks UI in `src/App.tsx`. This section's identity is the real curved wall, not floating About cards with renamed text.
 
 ### Geometry and arrangement
 
@@ -227,11 +227,13 @@ Use five regions along a shallow semicircular scaffold. Start with a radius arou
 
 Connect the incoming cable to the lower inlet fitting and route the outgoing cable through the opposite lower rail socket. Keep part of the preceding prize device visible while crossing the new threshold. Turn amber into cyan across the approach, not after the wall has already arrived.
 
+The shipped wall uses this radius and angle formula, five individually framed regions, cyan edge lighting and chrome rails. Its specimens are faceted crystals, nested rings, a flowing wire knot, an unfolding cube and a seeded three-arm galaxy. Scroll brings the wall in and chooses a focus; the five persistent HTML selectors, arrow keys, focus and pointer hover choose the active region. The readable detail panel states that the official name and description are to be announced. The outgoing conduit is present for the next section, which remains unimplemented. WebGL failure keeps the heading, pending description and selectors in page flow.
+
 Build five local specimens: faceted crystals, nested/precessing rings, a flowing wireframe knot, an unfolding cube and an abstract spiral galaxy. These are visual placeholders for five official slots, not official track names. Store labels/descriptions separately. Use one readable HTML detail area and a five-button selector.
 
 ### Scroll and interaction
 
-Recommended local phases: 0–0.18 entry/rail reveal; 0.18–0.82 inspect the five regions; 0.82–1 exit/cable handoff. Divide the middle range into four continuous intervals so each of five choices gets a readable front pose. Scroll shifts the wall's yaw and camera target a little, not through dizzying full rotations. Direct buttons, keyboard arrows and touch selection target the same five stops.
+Recommended local phases: entry and rail reveal from 0 to 0.18; inspect the five regions from 0.18 to 0.82; exit and cable handoff from 0.82 to 1. The current journey maps Tracks to global progress 1.02 to 1.58, preserving the earlier 0 to 1 landmarks and expanding the journey to 820svh on desktop and phones. Divide the middle range into four continuous intervals so each of five choices gets a readable front pose. Scroll shifts the wall yaw and camera target a little, not through dizzying full rotations. Direct buttons, keyboard arrows and touch selection target the same five stops.
 
 Hover/focus/tap activates the specimen, not the entire site. Crystals separate a little along their local axes and settle; ring normals precess; knot amplitude breathes gently; cube faces hinge about their edges; galaxy arms make a continuous rotation while small particles move within those arms. Derive galaxy points from a seeded logarithmic/spiral distribution with a dense center and controlled arm scatter, not five opaque planet spheres. Instance repeated pieces; one small Points buffer is enough for the galaxy.
 
@@ -239,7 +241,7 @@ Selecting a region keeps its text upright and still. The other regions remain pa
 
 ### Distinct threshold
 
-Use a side-entering web/mesh curtain aligned to the wall's curvature. It stretches as the conduit crosses it, opens locally around the pipe, then settles behind the wall. This is a proposed Tracks threshold using the shared membrane machinery. It must not reuse the full About ring tunnel or become another independent loading screen.
+Use a side-entering web/mesh curtain aligned to the wall's curvature. It stretches as the conduit crosses it, opens locally around the pipe, then settles behind the wall. The current threshold is a curved wireframe mesh behind the gallery, with a fixed local aperture around the cable crossing; it fades as the conduit enters. It does not reuse the full About ring tunnel or become another independent loading screen.
 
 ## 11. Timeline: rollers, live time and the tesseract
 

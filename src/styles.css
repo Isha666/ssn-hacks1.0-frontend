@@ -154,7 +154,7 @@ a:focus-visible {
   padding: 12px 24px;
 }
 .journey {
-  height: 550svh;
+  height: 820svh;
   position: relative;
 }
 .stage {
@@ -167,6 +167,7 @@ a:focus-visible {
   --hero: 1;
   --about: 0;
   --prizes: 0;
+  --tracks: 0;
   --progress: 0;
   --intro-y: 0px;
 }
@@ -381,6 +382,92 @@ a:focus-visible {
   opacity: var(--prizes);
   pointer-events: none;
   text-align: center;
+}
+.tracks-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  opacity: var(--tracks);
+  color: #f0f7ff;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    #080e19d9 0%,
+    #080e197a 36%,
+    transparent 60%
+  );
+}
+.tracks-ui[inert] {
+  pointer-events: none;
+}
+.tracks-heading {
+  position: absolute;
+  left: 5%;
+  top: 16%;
+  max-width: 32%;
+}
+.tracks-heading .eyebrow,
+.tracks-detail .eyebrow {
+  color: #87f5ff;
+  margin-bottom: 18px;
+}
+.tracks-heading h2 {
+  margin: 0;
+  font:
+    650 clamp(38px, 5.2vw, 82px)/0.98 Syne,
+    sans-serif;
+  letter-spacing: -0.06em;
+}
+.tracks-subtitle {
+  color: #b8c9d6;
+  font-size: 15px;
+  margin-top: 24px;
+}
+.tracks-detail {
+  position: absolute;
+  left: 5%;
+  bottom: 18%;
+  width: min(35%, 440px);
+  padding: 20px 24px 18px;
+  border-left: 2px solid #74f2ff;
+  background: linear-gradient(90deg, #09111de8, #09111d00);
+  pointer-events: auto;
+}
+.tracks-detail .eyebrow {
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+.tracks-detail h3 {
+  margin: 0 0 10px;
+  font:
+    600 clamp(20px, 2.1vw, 31px)/1.12 Syne,
+    sans-serif;
+}
+.tracks-detail > p:not(.eyebrow) {
+  color: #bdcbd8;
+  font-size: 13px;
+  line-height: 1.55;
+  max-width: 38ch;
+}
+.track-selectors {
+  display: flex;
+  gap: 7px;
+  margin-top: 15px;
+}
+.track-selectors button {
+  min-width: 42px;
+  height: 38px;
+  border-radius: 24px;
+  border: 1px solid #bceff644;
+  color: #dbeaf4;
+  background: #0b1424cc;
+  font-size: 12px;
+  transition: 0.2s;
+}
+.track-selectors button[aria-pressed="true"] {
+  border-color: #83f7ff;
+  box-shadow: 0 0 15px #4feaff77;
+  color: #fff;
 }
 .prize-ui .eyebrow {
   position: absolute;
@@ -602,7 +689,37 @@ a:focus-visible {
 }
 @media (max-width: 600px) {
   .journey {
-    height: 540svh;
+    height: 820svh;
+  }
+  .tracks-heading {
+    top: 13%;
+    left: 6%;
+    max-width: 88%;
+  }
+  .tracks-heading h2 {
+    font-size: clamp(38px, 11vw, 58px);
+  }
+  .tracks-subtitle {
+    margin-top: 12px;
+    font-size: 13px;
+  }
+  .tracks-detail {
+    left: 6%;
+    right: 6%;
+    bottom: 13%;
+    width: auto;
+    padding: 14px 16px;
+  }
+  .tracks-detail > p:not(.eyebrow) {
+    max-width: 32ch;
+    font-size: 12px;
+  }
+  .track-selectors {
+    gap: 5px;
+  }
+  .track-selectors button {
+    min-width: 38px;
+    height: 35px;
   }
   .site-header {
     height: 77px;
@@ -983,6 +1100,28 @@ a:focus-visible {
   min-height: 350px;
   padding: 50px 6%;
   text-align: left;
+}
+.no-webgl .tracks-ui {
+  position: relative;
+  inset: auto;
+  opacity: 1;
+  min-height: 520px;
+  padding: 48px 6%;
+  background: #090914;
+  pointer-events: auto;
+}
+.no-webgl .tracks-heading,
+.no-webgl .tracks-detail {
+  position: static;
+  width: auto;
+  max-width: 620px;
+  padding: 0;
+  margin: 0 0 28px;
+  border: 0;
+  background: none;
+}
+.no-webgl .tracks-heading h2 {
+  font-size: clamp(36px, 9vw, 68px);
 }
 .no-webgl .prize-ui .eyebrow,
 .no-webgl .prize-ui h2,

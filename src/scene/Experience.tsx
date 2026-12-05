@@ -26,6 +26,7 @@ import {
   orbitPose,
   smooth,
   spring,
+  trackProgress,
 } from "../motion/choreography";
 import {
   createCard,
@@ -41,9 +42,11 @@ import {
   sculptureDust,
   prizeMechanism,
 } from "./FactoryParts";
+import { createTracks, updateTracks } from "./Tracks";
 export interface MotionModel {
   progress: number;
   selected: number | null;
+  trackSelected: number | null;
   pointerX: number;
   pointerY: number;
   paused: boolean;
@@ -99,6 +102,7 @@ function Factory({ model, onReady, onFact }: Props) {
       gates = sectionGates(),
       floor = reflectiveFloor(),
       prize = prizeMechanism(f),
+      tracks = createTracks(f),
       pendulums = createPendulums(prize.colliders),
       magic = magicField(),
       coins = floatingCoins(gl.domElement.clientWidth < 650 ? 24 : 42),
@@ -128,9 +132,13 @@ function Factory({ model, onReady, onFact }: Props) {
       floor.root,
       prize.root,
       ...cards.map((card) => card.root),
+      tracks.root,
     );
     // Only the fact cards need hit testing; background particles and coins use the global cursor.
-    const interactive = new Set<T.Object3D>(cards.map((card) => card.root));
+    const interactive = new Set<T.Object3D>([
+      ...cards.map((card) => card.root),
+      ...tracks.panels,
+    ]);
     const decorative = (object: T.Object3D) => {
       if (interactive.has(object)) return;
       object.raycast = () => {};
@@ -228,6 +236,7 @@ function Factory({ model, onReady, onFact }: Props) {
       breakup,
       intake,
       outlet,
+      tracks,
     };
   }, [gl, scene, camera]);
   useEffect(() => {
@@ -313,6 +322,39 @@ function Factory({ model, onReady, onFact }: Props) {
     [gl, model, invalidate],
   );
   useEffect(() => {
+    const raycaster = new T.Raycaster();
+    const pointer = new T.Vector2();
+    const move = (event: PointerEvent) => {
+      if (!parts.tracks.root.visible) return;
+      const rect = gl.domElement.getBoundingClientRect();
+      pointer.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(parts.tracks.panels, true)[0];
+      const index = hit
+        ? parts.tracks.panels.findIndex(
+            (panel) => panel.getObjectById(hit.object.id) !== undefined,
+          )
+        : -1;
+      if (index >= 0 && model.current.trackSelected !== index) {
+        model.current.trackSelected = index;
+        invalidate();
+      }
+    };
+    const leave = () => {
+      model.current.trackSelected = null;
+      invalidate();
+    };
+    gl.domElement.addEventListener("pointermove", move, { passive: true });
+    gl.domElement.addEventListener("pointerleave", leave, { passive: true });
+    return () => {
+      gl.domElement.removeEventListener("pointermove", move);
+      gl.domElement.removeEventListener("pointerleave", leave);
+    };
+  }, [parts, gl, camera, model, invalidate]);
+  useEffect(() => {
     const wake = () => invalidate();
     window.addEventListener("scene-invalidate", wake);
     return () => window.removeEventListener("scene-invalidate", wake);
@@ -377,7 +419,8 @@ function Factory({ model, onReady, onFact }: Props) {
     motion.current.vx = pointerX.velocity;
     motion.current.y = pointerY.position;
     motion.current.vy = pointerY.velocity;
-    const gather = smooth(0.09, 0.25, p),
+    const trackLocal = trackProgress(p),
+      gather = smooth(0.09, 0.25, p),
       travel = smooth(0.84, 0.935, p),
       warmth = journeyWarmth(p),
       ride = helixTravel(p),
@@ -649,7 +692,14 @@ function Factory({ model, onReady, onFact }: Props) {
       );
       card.nebula.uniforms.time.value = 0;
     });
-    prize.root.visible = travel > 0.005;
+    prize.root.visible = travel > 0.005 && p < 1.04;
+    updateTracks(
+      parts.tracks,
+      trackLocal,
+      m.trackSelected ?? -1,
+      t,
+      m.reduced || m.paused,
+    );
     prize.root.scale.setScalar(phone ? 0.48 : portrait ? 0.65 : 0.88);
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
@@ -745,6 +795,39 @@ function Factory({ model, onReady, onFact }: Props) {
     );
     camera.position.y += ride.descent;
     aim.y += ride.descent;
+    if (trackLocal > 0) {
+      const pathT = Math.min(1, trackLocal / 0.18);
+      const pathPoint = parts.tracks.root.localToWorld(
+        parts.tracks.incoming.getPointAt(pathT),
+      );
+      const pathAhead = parts.tracks.root.localToWorld(
+        parts.tracks.incoming.getPointAt(Math.min(1, pathT + 0.1)),
+      );
+      const arrive = smooth(0.14, 0.32, trackLocal);
+      const bay = Math.max(
+        0,
+        Math.min(
+          4,
+          m.trackSelected ?? Math.round(((trackLocal - 0.18) / 0.64) * 4),
+        ),
+      );
+      const wallAim = parts.tracks.root.localToWorld(
+        new T.Vector3(parts.tracks.panels[bay].position.x, 0.15, 0.2),
+      );
+      camera.position.set(
+        mix(pathPoint.x, parts.tracks.root.position.x, arrive),
+        mix(pathPoint.y + 4.4, 1.25, arrive),
+        mix(pathPoint.z + 14.8, 19.5, arrive),
+      );
+      aim
+        .copy(pathAhead)
+        .add(new T.Vector3(0, 2.2, 0))
+        .lerp(wallAim, arrive);
+      const detail =
+        smooth(0.18, 0.42, trackLocal) * (1 - smooth(0.79, 0.94, trackLocal));
+      camera.position.x += (bay - 2) * 1.05 * detail;
+      aim.x += (bay - 2) * 1.1 * detail;
+    }
     const inspecting = applyInspection(
       camera,
       aim,
@@ -836,7 +919,7 @@ function Factory({ model, onReady, onFact }: Props) {
       t,
       warmth,
       prize.root.position.x,
-      smooth(0.94, 0.975, p),
+      smooth(0.94, 0.975, p) * (1 - smooth(1.01, 1.11, p)),
       hit,
       coinOrigin,
       dt,
