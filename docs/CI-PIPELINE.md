@@ -19,7 +19,7 @@ A newer commit cancels an older in-progress run for the same PR/ref. It does not
 4. Run seven tests for the CI scope classifier.
 5. Compare the actual changed paths with the PR base/head, push before/after or merge-group base/head.
 
-Root README.md, CONTRIBUTING.md and AGENTS.md, plus recognised documentation files under docs/, take the documentation-only path. Documentation extensions are md, docx, pdf, png, jpg/jpeg, webp, svg, json and txt. All other paths require full frontend checks. Runtime files renamed into documentation still require full checks because the diff includes the deleted source path.
+Root README.md, CONTRIBUTING.md and AGENTS.md, plus recognised documentation files under docs/, take the documentation-only path. Documentation extensions are md, docx, pdf, png, jpg/jpeg, webp, svg, json and txt. All other paths require full frontend checks. Keep docs/ assets as non-runtime references; if a file becomes an application dependency, move it under src/ or public/ so changes trigger frontend checks. Runtime files renamed into documentation still require full checks because the diff includes the deleted source path.
 
 Unknown history, an empty/invalid diff, initial-branch events, missing event data and manual runs take the full path when a frontend exists. A failed comparison never guesses that a change is documentation-only. The workflow itself is not filtered out at the trigger level, so the required PR checks result is still reported on documentation changes.
 
@@ -72,3 +72,8 @@ We intentionally keep one job and one browser engine. There is no deployment mat
 - [Contribution rules](../CONTRIBUTING.md) and [AI instructions](../AGENTS.md): team workflow.
 
 For changes to this pipeline, run node --test scripts/ci-scope.test.mjs, node scripts/check-repository.mjs and the affected frontend checks. Verify a real full-check PR and a real documentation-only run. Do not accept a skipped required job or silently loosen a failed check to make a PR green.
+
+
+## Hosted verification
+
+The revised workflow's full-check path passed in [PR #7](https://github.com/Isha666/ssn-hacks1.0-frontend/pull/7), including the production browser suite. This documentation-only follow-up exercises the fast path on the actual hosted runner: repository validation and the seven classifier tests must run, while dependency installation, frontend build and browser steps must be skipped. The required PR checks job must still report success.
