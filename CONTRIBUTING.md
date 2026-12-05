@@ -1,29 +1,23 @@
-# Contributing
+# Team Git workflow
 
-Branch from main using a short feature branch, for example feat/about-orbits or fix/mobile-layout. Open a pull request into main and describe the result, validation and any visual or accessibility changes. Attach desktop and mobile evidence for animation changes. Keep pull requests focused.
+Use section names for branches: `hero-about`, `prizes`, `brochure`, `timeline`, `registration` or `contact`. Use lowercase words separated by hyphens, with no agent names or branch prefixes. Coordinate before sharing an existing section branch.
 
-## Merge requirements
+Every new commit starts with one of these prefixes:
 
-Main requires the PR checks status, one approving peer review and resolved conversations. Branches must be current with main. Squash merge after review; force pushes and deletion of main are blocked. The empty-repository bootstrap is the only direct initial commit. Administrators follow the same protection rules after setup. Invite at least one collaborator with review access before merging app work: authors cannot approve their own PRs.
+- `feat:` adds a capability, section, test or document.
+- `fix:` corrects behavior, readability, accessibility or performance.
+- `remove:` intentionally deletes a feature, asset or effect.
 
-## Checks
+Examples: `feat: add the scroll-opening brochure`, `fix: improve fact card contrast`, `remove: drop prize particle trails`.
 
-Run node scripts/check-repository.mjs for documentation and repository validation. In docs-only mode CI explicitly says no app exists. When package.json is introduced, the same required status also installs the frozen pnpm lockfile and runs:
+Start from an updated `main`, make a section branch, and commit each completed, verified change. Stage only intended files and review `git diff --cached` before committing. Commit all finished work; exclude secrets, node_modules, dist, traces and temporary artifacts. Do not rewrite published history just to rename old commit subjects.
 
-```sh
-pnpm lint
-pnpm format:check
-pnpm typecheck
-pnpm test:ci
-pnpm build
-pnpm exec playwright install --with-deps chromium
-pnpm test:e2e
-```
+Before a frontend PR, run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` and `pnpm test:e2e`. Check the changed scene at desktop, tablet and phone sizes, keyboard access and reduced motion. Keep the local browser checks appropriate to the change and report any untested hardware limits.
 
-These scripts must perform real checks. Do not use no-op commands or pass-with-no-tests flags. Add meaningful unit tests for state/validation and browser checks for navigation, reduced motion, responsive layout and keyboard use. Keep frontend source out of this initial planning PR/commit.
+Push the section branch and open a PR into `main`. The PR title also uses `feat:`, `fix:` or `remove:`. Explain the change, validation and material limits. Required CI and resolved conversations apply to everyone. Contributors need one approving review. The lead repository admin can merge without peer approval after checks pass. Do not force-push `main` or disable checks.
+
+The command-by-command Word guide is [Team Git guide](docs/TEAM-GIT-GUIDE.docx).
 
 ## Design and scope
 
-Follow the storyboard and handoff. Preserve readable semantic HTML, native scrolling, reversible choreography and a usable low-motion/WebGL fallback. Confirm uncertain event details with organisers. Do not add real payment or registration services in this frontend stage.
-
-Never commit secrets, local environment files, dependency folders, build output, test reports or personal paths. Do not copy the unrelated coding-club repository or its Git history. Keep changes to shared animation code reviewable and include performance evidence for increased GPU work.
+Follow the storyboard and handoff. Preserve readable semantic HTML, native scrolling, reversible choreography and a usable low-motion/WebGL fallback. Confirm uncertain event details with organisers. Do not add real payment or registration services during this frontend stage. Keep shared animation changes reviewable and include performance evidence when GPU work increases. Keep the unrelated coding-club repository and its Git history separate.

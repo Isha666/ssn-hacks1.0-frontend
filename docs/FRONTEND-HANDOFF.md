@@ -122,6 +122,6 @@ No current implementation is copied in this bootstrap. Add the React/Vite scaffo
 
 Scene/motion owns geometry, shaders, camera poses and quality tiers. UI/content owns semantic layout, facts, brochure, track descriptions and responsive controls. Registration owns client validation, demo state and printed-slip UI. Integration/QA checks visual checkpoints, reverse scroll, device performance and accessibility.
 
-Use feature branches and PRs into main. Require the PR checks status, an approving peer review and resolved conversations. PRs must state what changed, how it was checked, and any visual or accessibility effect. A green docs-only check is not evidence that a frontend build exists; the workflow explicitly reports the current mode.
+Use feature branches and PRs into main. Require the PR checks status and resolved conversations. Contributors need one approving peer review; the lead repository admin is exempt from that review requirement. CI remains required for everyone. PRs must state what changed, how it was checked, and any visual or accessibility effect. A green docs-only check is not evidence that a frontend build exists; the workflow explicitly reports the current mode.
 
 Before merging app work, verify the visual checkpoints against storyboard v3, reverse-scroll continuity, independent ticking/countdown, stable inputs, equivalent keyboard/touch actions and graceful low-motion/WebGL-off behaviour. Test the demo save and printing error/retry paths. Keep real data submission and payment outside frontend acceptance.
