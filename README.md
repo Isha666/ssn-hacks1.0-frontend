@@ -53,3 +53,7 @@ Browser checks cover desktop, laptop, portrait/landscape tablet, phone and phone
 - [Contribution and merge guide](CONTRIBUTING.md)
 
 Confirmed event facts: 9–10 January 2027, 24 hours, 30 finalist teams and up to four members per team. The ₹70,000 prize pool follows the About handoff along the same cable. Unconfirmed deadlines and track names must remain pending. This frontend needs no Cloudflare API, server, database or payment integration.
+
+## Team commits and branches
+
+Use section names for branches and `feat:`, `fix:` or `remove:` for commits. See [the contribution workflow](CONTRIBUTING.md) and [the Word guide](docs/TEAM-GIT-GUIDE.docx).
