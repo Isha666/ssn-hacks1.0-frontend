@@ -7,6 +7,7 @@ export default defineConfig({
   expect: { timeout: 15000 },
   fullyParallel: false,
   workers: 1,
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: address,
     browserName: "chromium",
@@ -21,7 +22,7 @@ export default defineConfig({
           : ["--enable-unsafe-swiftshader"]),
       ],
     },
-    trace: "retain-on-failure",
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
   },
   webServer: {
     command: production

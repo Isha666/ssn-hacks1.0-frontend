@@ -62,3 +62,7 @@ Confirmed event facts: 9–10 January 2027, 24 hours, 30 finalist teams and up t
 ## Team commits and branches
 
 Use section names for branches and `feat:`, `fix:` or `remove:` for commits. See [the contribution workflow](CONTRIBUTING.md) and [the Word guide](docs/TEAM-GIT-GUIDE.docx).
+
+## CI and merge protection
+
+[The CI guide](docs/CI-PIPELINE.md) explains the required PR checks, documentation-only fast path, full frontend/browser checks, and lead/admin review exemption. CI validates changes; it does not deploy the site.

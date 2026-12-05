@@ -12,6 +12,8 @@ Examples: `feat: add the scroll-opening brochure`, `fix: improve fact card contr
 
 Start from an updated `main`, make a section branch, and commit each completed, verified change. Stage only intended files and review `git diff --cached` before committing. Commit all finished work; exclude secrets, node_modules, dist, traces and temporary artifacts. Do not rewrite published history just to rename old commit subjects.
 
+For documentation-only changes, run `node scripts/check-repository.mjs` and check the document content/layout. CI validates those changes without reinstalling or rerunning the frontend. See [the pipeline guide](docs/CI-PIPELINE.md).
+
 Before a frontend PR, run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` and `pnpm test:e2e`. Check the changed scene at desktop, tablet and phone sizes, keyboard access and reduced motion. Keep the local browser checks appropriate to the change and report any untested hardware limits.
 
 Push the section branch and open a PR into `main`. The PR title also uses `feat:`, `fix:` or `remove:`. Explain the change, validation and material limits. Required CI and resolved conversations apply to everyone. Contributors need one approving review. The lead repository admin can merge without peer approval after checks pass. Do not force-push `main` or disable checks.
