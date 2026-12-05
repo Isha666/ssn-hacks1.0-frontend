@@ -743,7 +743,17 @@ function cardTexture(index: number) {
   canvas.height = 760;
   const c = canvas.getContext("2d")!;
   c.clearRect(0, 0, 1200, 760);
-  c.fillStyle = "#ede5ff";
+  // Opaque ink bed: the numeric fact and explanation must beat the animated art.
+  const bed = c.createLinearGradient(0, 280, 0, 760);
+  bed.addColorStop(0, "#11101df2");
+  bed.addColorStop(1, "#10101b");
+  c.fillStyle = bed;
+  c.fillRect(20, 306, 1160, 440);
+  c.fillStyle = "#151220";
+  c.fillRect(42, 32, 1080, 70);
+  c.shadowColor = "#000";
+  c.shadowBlur = 7;
+  c.fillStyle = "#ffffff";
   c.font = "500 30px Space";
   c.fillText(fact.eyebrow, 70, 78);
   // Place actual ink bounds, not font baselines: Syne has a deep numeric descent.
@@ -785,7 +795,7 @@ function cardTexture(index: number) {
     180,
   );
   const unitBounds = ink(fact.unit, 550, 46, 600, 1040, 47);
-  c.fillStyle = "#d3c8e2";
+  c.fillStyle = "#f3effb";
   c.font = "400 44px Space";
   const lines: string[] = [];
   let line = "";
@@ -812,7 +822,7 @@ function cardTexture(index: number) {
 export function createCard(index: number, f: Finishes) {
   const root = new T.Group();
   const face = new T.MeshPhysicalMaterial({
-    color: index === 2 ? "#223c3b" : "#312743",
+    color: index === 2 ? "#102221" : "#171320",
     metalness: 0.22,
     roughness: 0.16,
     transparent: false,
@@ -865,7 +875,7 @@ export function createCard(index: number, f: Finishes) {
  float hash(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
  float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
  float fbm(vec3 p){return noise(p)*.55+noise(p*2.04)*.27+noise(p*4.1)*.13;}
- void main(){vec2 q=abs(vUv-.5)-vec2(.455,.435);float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.035;if(d>0.)discard;vec2 p=vUv*3.;float n=fbm(vec3(p*1.5,time*.04+hue));float m=fbm(vec3(p*3.+n*3.,time*.04));float streak=pow(max(0.,1.-abs(vUv.y-.55-.13*sin(vUv.x*5.+time*.1+hue)-m*.24)*7.),4.);vec3 c=.55+.45*cos(vec3(0.,2.,4.)+hue+n*2.);gl_FragColor=vec4(c*(.35+streak*1.9),.35+streak*.4);}`,
+ void main(){vec2 q=abs(vUv-.5)-vec2(.455,.435);float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.035;if(d>0.)discard;vec2 p=vUv*3.;float n=fbm(vec3(p*1.5,time*.04+hue));float m=fbm(vec3(p*3.+n*3.,time*.04));float streak=pow(max(0.,1.-abs(vUv.y-.55-.13*sin(vUv.x*5.+time*.1+hue)-m*.24)*7.),4.);vec3 c=.55+.45*cos(vec3(0.,2.,4.)+hue+n*2.);gl_FragColor=vec4(c*(.25+streak*1.1),.25+streak*.25);}`,
   });
   mesh(new T.PlaneGeometry(3.66, 2.32), nebula, root, 0, 0, 0.041);
   const text = mesh(

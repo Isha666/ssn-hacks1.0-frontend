@@ -59,3 +59,26 @@ Coins now emerge from the pedestal during its opening rather than appearing as a
 After reducing the warm-up work, the same local cold profile completed load plus the opening in about 7.4 seconds. That is a measured local startup, not a network or hardware guarantee. No PDF was fetched and no shader programs were added from the fact cards through the prize samples.
 
 Decorative scene objects no longer participate in pointer raycasts; only the fact-card subtrees do. Mobile/browser-chrome resize no longer rebuilds an unused 5,000–9,500-point CPU path array, and the master cable geometry is rebuilt only if its actual endpoint changes. Production viewport checks can be run with `E2E_PRODUCTION=1`; local timing runs disable trace recording to avoid recording overhead.
+
+
+## Currency-only prizes, legible facts and the mounted brochure
+
+The opening atmosphere now uses 1,800 GPU motes organized into five rising strands (1,000 in efficient mode), instead of 6,400 scattered points. Wisp lanes are reduced from 32 to 12. All atmospheric particles, stars and thread dust stop before the prize stage; only instanced currency remains. Scrolling bends the coin orbit and briefly stretches its formation, while pointer attraction and the pedestal launch remain active.
+
+Fact textures contain an opaque dark reading bed behind every value, label and explanation. The header also has an opaque backing. This keeps the animated color artwork above the information rather than shining through it. The enlarged, scroll-opening book has two projected conduit mounts; mounts select visible wire samples, so they stay connected during camera inspection without reaching toward undrawn wire. DOM mount geometry is refreshed only when the scroll/view/viewport changes.
+
+Efficient rendering is selected for reported 2–4-core or 2–4 GB devices, or after sustained slow frames. It lowers DPR to 0.85, reduces motes and disables the extra floor-reflection render while retaining geometry, cards, scroll animations and actions. Full rendering is capped at DPR 1.25 on desktop and 1 on narrower viewports. Static palace geometry was already batched; the currency uses three instanced draw calls. No new runtime dependency was added.
+
+## Throttled production profile — 5 December 2026
+
+See `performance-profile.json` for measured output and `scripts/profile-performance.mjs` for the reproducible Chromium/CDP procedure. The isolated run used ANGLE Metal on the development Apple M5; lower-end CPU/memory reports were emulated for the constrained scenarios. Network cache was disabled. Times include the opening animation, font loading and shader warm-up.
+
+| Scenario | CPU slowdown | Network | Document ready | Scene + opening ready | Steady median / worst sampled p95 |
+| --- | --- | --- | --- | --- | --- |
+| Baseline | 1× | 10 Mbps, 40 ms | 0.6 s | 4.4 s | 17 / 18 ms |
+| Constrained 4G | 4× | 1.6 Mbps, 150 ms | 3.0 s | 7.2 s | 17 / 18 ms |
+| Slow 3G | 6× | 400 Kbps, 400 ms | 11.0 s | 16.4 s | 17 / 34 ms |
+
+Initial transferred resources were about 514 KB; the PDF was not requested. There were no online runtime/shader errors. After disconnecting the network, already-loaded navigation and animation still worked; only a nonessential favicon revalidation failed. A fresh offline visit and opening an uncached PDF still require connectivity. These tests do not emulate an old GPU, guarantee every network condition, or establish physical-phone battery/RAM behavior. The maximum observed startup long task at 6× slowdown was 1.23 s, so cold startup on very old devices still has a practical limit. Reduced-motion and the readable WebGL fallback remain available.
+
+All 18 browser checks passed across nine viewports after the currency/book/quality changes; the final compact-phone mount correction and brochure accessibility were rerun separately. Twelve unit tests, strict type checking, lint, repository validation and the production build passed.

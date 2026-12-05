@@ -57,8 +57,19 @@ interface Props {
   onFact: (index: number) => void;
 }
 function Factory({ model, onReady, onFact }: Props) {
-  const { gl, scene, camera, size, invalidate } = useThree(),
+  const { gl, scene, camera, size, invalidate, setDpr } = useThree(),
+    quality = useRef({
+      low:
+        navigator.hardwareConcurrency <= 4 ||
+        ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ??
+          8) <= 4,
+      samples: 0,
+      total: 0,
+    }),
     time = useRef(0),
+    previousProgress = useRef(0),
+    bookMountKey = useRef(""),
+    scrollImpulse = useRef(0),
     ready = useRef(false),
     shadersReady = useRef(false),
     entrance = useRef(0),
@@ -153,18 +164,17 @@ function Factory({ model, onReady, onFact }: Props) {
     }
     starGeo.setAttribute("position", new T.BufferAttribute(starPositions, 3));
     starGeo.setAttribute("color", new T.BufferAttribute(starColors, 3));
-    root.add(
-      new T.Points(
-        starGeo,
-        new T.PointsMaterial({
-          size: 0.012,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.5,
-          depthWrite: false,
-        }),
-      ),
+    const stars = new T.Points(
+      starGeo,
+      new T.PointsMaterial({
+        size: 0.012,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.35,
+        depthWrite: false,
+      }),
     );
+    root.add(stars);
     const studio = new T.Scene();
     studio.background = new T.Color("#15111e");
     for (const [x, y, z, w, h, color, power] of [
@@ -198,6 +208,7 @@ function Factory({ model, onReady, onFact }: Props) {
     composer.addPass(new OutputPass());
     return {
       root,
+      stars,
       engine,
       thread,
       cards,
@@ -315,6 +326,39 @@ function Factory({ model, onReady, onFact }: Props) {
       phone = size.width < 600;
     if (!m.paused && !m.reduced && m.visible) time.current += dt;
     const t = time.current;
+    if (
+      shadersReady.current &&
+      entrance.current >= 2.4 &&
+      !m.paused &&
+      !m.reduced &&
+      Math.abs(p - previousProgress.current) < 0.0001 &&
+      rawDt < 0.3 &&
+      !quality.current.low
+    ) {
+      quality.current.samples++;
+      quality.current.total += rawDt;
+      if (quality.current.samples >= 90) {
+        if (quality.current.total / quality.current.samples > 0.034)
+          quality.current.low = true;
+        quality.current.samples = quality.current.total = 0;
+      }
+    }
+    if (quality.current.low && gl.getPixelRatio() > 0.85) {
+      setDpr(0.85);
+      parts.composer.setPixelRatio(0.85);
+    }
+    parts.floor.floor.visible = !quality.current.low;
+    parts.magic.root.geometry.setDrawRange(
+      0,
+      quality.current.low ? 1000 : 1800,
+    );
+    gl.domElement.dataset.quality = quality.current.low ? "efficient" : "full";
+    scrollImpulse.current = T.MathUtils.lerp(
+      scrollImpulse.current,
+      p - previousProgress.current,
+      0.25,
+    );
+    previousProgress.current = p;
     const pointerX = spring(
         motion.current.x,
         motion.current.vx,
@@ -433,6 +477,8 @@ function Factory({ model, onReady, onFact }: Props) {
     parts.intake.root.visible = true;
     parts.outlet.root.visible = true;
 
+    parts.magic.root.visible = p < 0.925;
+    parts.stars.visible = p < 0.925;
     parts.magic.material.uniforms.time.value = t;
     parts.magic.material.uniforms.progress.value = p;
     parts.magic.material.uniforms.ratio.value = gl.getPixelRatio();
@@ -507,7 +553,7 @@ function Factory({ model, onReady, onFact }: Props) {
       car.position.set(Math.cos(a), -0.1 + Math.sin(a * 2) * 0.3, Math.sin(a));
       car.rotation.y = -a;
     });
-    dust.root.visible = p > 0.08 && p < 0.98;
+    dust.root.visible = p > 0.08 && p < 0.915;
     dust.material.uniforms.time.value = t;
     dust.material.uniforms.drawHead.value = draw;
     dust.material.uniforms.scroll.value = p;
@@ -528,7 +574,7 @@ function Factory({ model, onReady, onFact }: Props) {
     );
     dust.material.uniforms.opacity.value =
       (0.2 + Math.sin(c.dissolve * Math.PI) * 0.2) *
-      (1 - smooth(0.92, 0.99, p));
+      (1 - smooth(0.87, 0.915, p));
     const threadReveal = smooth(0, 0.04, draw);
     thread.root.visible = true;
     thread.cableMaterial.opacity = threadReveal;
@@ -542,7 +588,8 @@ function Factory({ model, onReady, onFact }: Props) {
     thread.signal.uniforms.warmth.value = warmth;
     thread.dustMat.uniforms.warmth.value = warmth;
     thread.dustMat.uniforms.time.value = t;
-    thread.dustMat.uniforms.opacity.value = threadReveal * Math.sqrt(draw);
+    thread.dustMat.uniforms.opacity.value =
+      threadReveal * Math.sqrt(draw) * (1 - smooth(0.875, 0.925, p));
     let settling = false;
     cards.forEach((card, i) => {
       const target = m.selected === i ? 1 : 0,
@@ -710,6 +757,63 @@ function Factory({ model, onReady, onFact }: Props) {
     parts.magic.root.position.copy(camera.position);
     parts.magic.root.quaternion.copy(camera.quaternion);
     parts.magic.root.translateZ(-15);
+    // Two visible mount points connect the physical conduit to the HTML/CSS book spine.
+    const mountKey = [
+      p.toFixed(4),
+      size.width,
+      size.height,
+      m.view.yaw,
+      m.view.pitch,
+      m.view.zoom,
+      m.view.panX,
+      m.view.panY,
+    ].join(":");
+    if (p > 0.77 && p < 0.935 && bookMountKey.current !== mountKey) {
+      bookMountKey.current = mountKey;
+      const stage = gl.domElement.closest(".stage");
+      const book = stage?.querySelector<HTMLElement>(".folio-object");
+      const mounts = stage?.querySelector<SVGSVGElement>(".brochure-mounts");
+      if (p > 0.77 && p < 0.935 && book && mounts) {
+        const rect = book.getBoundingClientRect();
+        const host = gl.domElement.getBoundingClientRect();
+        const spineX = rect.left - host.left + 4;
+        const samples = Array.from({ length: 48 }, (_, i) => {
+          const projected = thread.pointAt((draw * i) / 47).project(camera);
+          return {
+            x: ((projected.x + 1) * host.width) / 2,
+            y: ((1 - projected.y) * host.height) / 2,
+          };
+        }).filter(
+          (point) =>
+            point.x >= 0 &&
+            point.x <= host.width &&
+            point.y >= rect.top - host.top &&
+            point.y <= host.height,
+        );
+        mounts.setAttribute("viewBox", `0 0 ${host.width} ${host.height}`);
+        for (let i = 0; i < 2; i++) {
+          const endY = (i === 0 ? rect.bottom : rect.top) - host.top;
+          const point = samples.reduce(
+            (best, point) =>
+              Math.hypot(point.x - spineX, point.y - endY) <
+              Math.hypot(best.x - spineX, best.y - endY)
+                ? point
+                : best,
+            samples[0] ?? { x: spineX, y: endY },
+          );
+          mounts.children[i]?.setAttribute(
+            "d",
+            `M ${point.x} ${point.y} C ${point.x} ${endY}, ${spineX} ${point.y}, ${spineX} ${endY}`,
+          );
+        }
+      }
+    }
+    gl.domElement.dataset.moneyOnly = String(
+      p >= 0.94 &&
+        !parts.magic.root.visible &&
+        !dust.root.visible &&
+        thread.dustMat.uniforms.opacity.value === 0,
+    );
     parts.gates.update(p, camera, warmth);
     if (m.reduced) parts.gates.root.visible = false;
     const coinOrigin = prize.root.localToWorld(new T.Vector3(0, -3.6, 0)),
@@ -737,6 +841,8 @@ function Factory({ model, onReady, onFact }: Props) {
       coinOrigin,
       dt,
       m.paused || m.reduced,
+      p,
+      m.reduced ? 0 : scrollImpulse.current,
     );
     gl.domElement.dataset.coinsVisible = String(parts.coins.root.visible);
     gl.domElement.dataset.coinPointer = hit
@@ -762,7 +868,10 @@ function Factory({ model, onReady, onFact }: Props) {
       warm.current.frames = 3;
     }
     gl.domElement.dataset.helixDissolved = String(c.dissolve >= 0.999);
+    gl.info.reset();
     parts.composer.render();
+    gl.domElement.dataset.drawCalls = String(gl.info.render.calls);
+    gl.domElement.dataset.triangles = String(gl.info.render.triangles);
     if (warm.current.frames > 0) {
       warm.current.frames--;
       if (m.visible) state.invalidate();
@@ -849,7 +958,7 @@ export default function Experience(props: Props) {
   return (
     <Canvas
       frameloop="demand"
-      dpr={[1, typeof window !== "undefined" && innerWidth < 900 ? 1.25 : 1.5]}
+      dpr={[0.85, typeof window !== "undefined" && innerWidth < 900 ? 1 : 1.25]}
       camera={{ fov: 39, near: 0.1, far: 100 }}
       gl={{
         alpha: false,
@@ -857,6 +966,7 @@ export default function Experience(props: Props) {
         powerPreference: "high-performance",
       }}
       onCreated={({ gl }) => {
+        gl.info.autoReset = false;
         gl.toneMapping = T.ACESFilmicToneMapping;
         gl.toneMappingExposure = 0.72;
         gl.setClearColor("#090914");

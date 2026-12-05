@@ -108,6 +108,8 @@ for (const viewport of viewports)
       .map(Number);
     expect(Math.abs(source[0])).toBeLessThan(1);
     expect(Math.abs(source[1])).toBeLessThan(1);
+    for (const path of await page.locator(".brochure-mounts path").all())
+      await expect(path).toHaveAttribute("d", /^M /);
     await page.screenshot({ path: info.outputPath("description.png") });
     await page.getByRole("link", { name: "Prizes", exact: true }).click();
     await expect(page.locator(".stage")).toHaveAttribute(
@@ -122,6 +124,7 @@ for (const viewport of viewports)
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    await expect(sceneCanvas).toHaveAttribute("data-money-only", "true");
     await page.screenshot({ path: info.outputPath("prizes.png") });
     await page.locator(".wordmark").click();
     await expect(page.locator(".stage")).toHaveAttribute(

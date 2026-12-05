@@ -82,6 +82,8 @@ export function floatingCoins(count: number) {
     origin: T.Vector3,
     dt: number,
     instant = false,
+    scroll = 0,
+    scrollForce = 0,
   ) {
     root.position.x = center;
     start.copy(origin).sub(root.position);
@@ -102,13 +104,17 @@ export function floatingCoins(count: number) {
           1,
         ),
         build = age * age * (3 - 2 * age),
-        a = seed.angle + time * seed.speed;
+        a = seed.angle + time * seed.speed + scroll * Math.PI * 5;
       target.set(
         Math.cos(a) * seed.radius,
         Math.sin(a) * seed.radius * 0.65 + 0.5,
         seed.depth,
       );
       const chase = i < 8 ? 0.82 : 0.16;
+      const bend = Math.max(-1, Math.min(1, scrollForce * 35));
+      target.x += Math.sin(a * 2 + scroll * 9) * bend * 1.5;
+      target.y += Math.cos(a * 3) * bend;
+      target.z += Math.sin(a) * bend * 2;
       target.lerp(cursor, chase);
       if (i < 8) {
         target.x += Math.cos(a) * 0.45;
@@ -126,7 +132,12 @@ export function floatingCoins(count: number) {
         a + time * 0.23,
         seed.angle + time * 0.12,
       );
-      dummy.scale.setScalar(seed.scale * T.MathUtils.smoothstep(age, 0, 0.12));
+      const coinSize = seed.scale * T.MathUtils.smoothstep(age, 0, 0.12);
+      dummy.scale.set(
+        coinSize * (1 + Math.abs(bend) * 0.25),
+        coinSize * (1 - Math.abs(bend) * 0.12),
+        coinSize,
+      );
       dummy.updateMatrix();
       for (const mesh of [body, rims, marks]) mesh.setMatrixAt(i, dummy.matrix);
     });

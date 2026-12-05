@@ -429,6 +429,10 @@ export default function App() {
                 solutions in 24 hours.
               </p>
             </div>
+            <svg className="brochure-mounts" aria-hidden="true">
+              <path className="book-inlet" />
+              <path className="book-outlet" />
+            </svg>
             <div className="brochure-actions" ref={brochure}>
               <div className="folio-shell">
                 <span className="folio-object" aria-hidden="true">
@@ -452,6 +456,8 @@ export default function App() {
                     <i>9–10 JAN 2027</i>
                   </span>
                   <span className="folio-binding" />
+                  <span className="folio-clasp folio-clasp-top" />
+                  <span className="folio-clasp folio-clasp-bottom" />
                 </span>
                 <button
                   className="folio-button"
