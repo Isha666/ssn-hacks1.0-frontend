@@ -1,3 +1,7 @@
+# Animation implementation instructions
+
+Before any visual, scene, scroll, interaction or new-section work, read [the animation build specification](docs/ANIMATION-BUILD-SPEC.md). It is the canonical construction contract, including shipped behavior, planned sections, shared pipe/camera ownership, exact stack, accessibility and acceptance checks. Then inspect the relevant existing implementation and linked storyboard before editing. Preserve the existing journey; do not substitute a generic layout, flatten a concept image into the scene, invent event details or treat planned mechanisms as implemented. Update the specification when the authorised implementation changes.
+
 # Team workflow
 
 - Name branches after the section being changed, such as `hero-about`, `prizes`, `timeline`, `brochure`, `registration`, or `contact`. Do not add agent names, `codex/`, or task-type prefixes to branch names.

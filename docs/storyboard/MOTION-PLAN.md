@@ -1,5 +1,7 @@
 # SSN Hacks 1.0 — Full storyboard v3
 
+Historical storyboard summary. The [animation build specification](../ANIMATION-BUILD-SPEC.md) is the current construction authority, including exact shipped timings, the retained glass world, mounted brochure book, coin-only prizes and the planned remaining mechanisms. Where this older summary differs, follow the specification.
+
 Concept targets, not implemented screens. All previews generated with the built-in image generator. Retained screens come from the preceding Impossible Factory set. The frontend handoff governs implementation scope.
 
 Order: Hero → About → Prizes → Tracks → Timeline → Registration → Contact. Brochure viewer branches from About and Contact; it is an overlay, not another step in the scroll journey.
