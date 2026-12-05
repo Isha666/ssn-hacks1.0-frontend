@@ -1,6 +1,6 @@
 # SSN Hacks 1.0: frontend team handoff
 
-Prepared 4 December 2026. This is the frontend-only implementation baseline for the approved Impossible Factory storyboard. It specifies the UI, shared 3D scene, animations and mock registration experience. The existing website implementation is not included in this repository.
+Originally prepared 4 December 2026; reconciled with the implementation on 5 December 2026. Read the [canonical animation build specification](ANIMATION-BUILD-SPEC.md) first for exact construction, current timings and section status. Hero, About, brochure and Prizes are now implemented in this repository; Tracks, Timeline, Registration and Contact remain planned. The original Word copy is a historical planning artifact, not the current implementation contract.
 
 ## 1. Selected frontend stack
 
@@ -10,15 +10,15 @@ Prepared 4 December 2026. This is the frontend-only implementation baseline for 
 | Build | Vite 8, Node.js 24 LTS and pnpm 10 | Development, code splitting and production static build. |
 | 3D | Three.js 0.187.0 baseline and React Three Fiber 9 | One shared WebGL2 canvas, scene and camera. |
 | Motion | GSAP 3.14.0, ScrollTrigger and @gsap/react 2 | Reversible scroll choreography and short interactions. |
-| Styling | CSS Modules, CSS custom properties and SVG | Responsive layouts, shared visual tokens and small effects. |
-| Forms | React Hook Form 7, Zod 4 and @hookform/resolvers 5 | Stable HTML inputs and client-side validation. |
+| Styling | Global CSS, CSS custom properties and SVG | Responsive layouts, shared visual tokens and small effects. |
+| Forms | Native labelled HTML inputs, React state and typed validators | Planned demo form; no form-library dependency is currently installed. |
 | UI state | React Context/useReducer and mutable motion refs | Discrete controls separately from per-frame motion. |
-| Testing | Vitest, Testing Library, Playwright and axe | Logic, interactions, accessibility and browser acceptance. |
+| Testing | Vitest, Playwright and axe | Logic, interactions, accessibility and browser acceptance. |
 | Repository checks | GitHub Actions, ESLint and Prettier | Required PR checks before merging into main. |
 
 React Three Fiber 9 pairs with React 19. See the [official compatibility guidance](https://r3f.docs.pmnd.rs/getting-started/installation). Vite 8 is the selected build family; see the [Vite guide](https://vite.dev/guide/).
 
-At scaffold creation, resolve compatible patched releases, save exact package versions, and commit pnpm-lock.yaml. Core families are specified here; the future lockfile will be the patch-version authority. Pin packageManager to an exact pnpm 10 version. CI will use a frozen lockfile. This dependency graph has not been installed or validated in this documentation-only repository yet.
+The scaffold is installed and validated. Use the exact versions in package.json and the committed pnpm-lock.yaml; packageManager pins pnpm 10.24.0. Do not upgrade or add dependencies merely to implement an animation. The canonical build specification lists installed versions and file ownership.
 
 ## 2. Frontend-only boundary
 
@@ -48,17 +48,17 @@ Use demand rendering when resting or paused, invalidate for scroll/interaction/a
 
 ### Hero and cage release
 
-Build chrome arms from closed curved meshes and visible attachment tubes. The cage exists inside the spiral from the first frame. A clear globe shell surrounds procedural terraces. A brief opening assembly is optional; copy and navigation are immediate. Scroll opens joints and separates glass continuously, without a cut or blank frame.
+Build chrome arms from closed curved meshes and visible attachment tubes. The cage exists inside the spiral from the first frame. A clear globe shell surrounds procedural terraces. The current opening is a skippable 2.4-second wand/weave with text appearing after formation. Scroll gently flares ribs and later erodes the helix, retaining the glass world in the background; do not add shattering or remove the source unexpectedly.
 
 ### About: four floating facts
 
 Four independent landscape glass meshes move around the connecting thread at different depths, heights, radii and yaw angles. One comes forward while others remain visible; they are not a rigid row. Depth testing lets the thread pass in front of and behind them. Gentle drift continues at rest, and hover/focus/tap turns the active card toward the viewer.
 
-Show 9–10 January 2027, 24 hours, 30 finalist teams and up to four members per team. Explain PPT screening, the shortlist, fresh offline problem statements and the build sprint. Mirror facts in semantic HTML and provide a steady mobile/reduced-motion view. Brochure controls stay still outside the moving cluster.
+Show 9–10 January 2027, 24 hours, 30 finalist teams and up to four members per team. Explain PPT screening, the shortlist, fresh offline problem statements and the build sprint. Mirror facts in semantic HTML and provide a steady mobile/reduced-motion view. The latest brochure is a large scroll-opening book with stable HTML controls and two visible connections to the conduit.
 
 ### Prizes, immediately after About
 
-Use extruded text geometry or a small prepared mesh for the INR 70,000 sculpture. Each numeral hangs from a visible wire with low-amplitude front/back pendulum motion. Scroll assembles slices; hover/focus adds a light response. Keep a stable HTML prize-pool label. Do not invent a prize-tier split.
+Use extruded text geometry or a small prepared mesh for the INR 70,000 sculpture. Each numeral hangs from a visible wire. Scroll drops the glyphs into place, the base opens and a fixed-step contact solver transfers motion between adjacent pendants. Currency emerges from the pedestal and responds to scroll/cursor; no background particle trail remains in Prizes. Keep a stable HTML prize-pool label. Do not invent a prize-tier split.
 
 ### Tracks: the curved wall
 
@@ -72,7 +72,7 @@ Three chrome calendar rollers share an axle. Use cylinder/torus geometry and gen
 
 ### Registration, ink and printing
 
-React Hook Form owns labelled HTML fields; Zod handles client-side validation. A subdivided sheet animates at its edges while the central typing surface remains flat. Validated completion fills the reservoir and drives ink-flow uniforms. The demo adapter returns a sample saved record; rollers feed a curved registration-slip mesh in about one second. The slip says Demo and Payment pending. The payment button must not initiate a real transaction in this phase.
+Native labelled HTML fields use React state and typed validation; no form package is required for the current planned demo. A subdivided sheet animates at its edges while the central typing surface remains flat. Validated completion fills the reservoir and drives ink-flow uniforms. The demo adapter returns a sample saved record; rollers feed a curved registration-slip mesh in about one second. The slip says Demo and Payment pending. The payment button must not initiate a real transaction in this phase.
 
 ### Brochure and Contact
 
@@ -116,7 +116,7 @@ Keep native scroll and direct section links. Respect prefers-reduced-motion and 
 - tests/: logic, interaction and browser acceptance checks.
 - docs/: handoff, approved storyboard and motion specification.
 
-No current implementation is copied in this bootstrap. Add the React/Vite scaffold in a separate PR. At that point provide an exact pnpm lockfile, packageManager, Node 24 engines, and scripts lint, format:check, typecheck, test:ci, build and test:e2e. CI will require all of these when application files or a package manifest appear.
+The implementation currently uses src/App.tsx, src/styles.css, src/scene, src/motion and src/content. The package manifest, lockfile, Node engines and real lint/type/test/build/browser scripts are present. The directory outline above is a possible future organisation, not a claim those folders already exist; preserve the current file layout unless a scoped refactor is necessary.
 
 ## 8. Collaboration and acceptance
 
