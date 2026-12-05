@@ -230,7 +230,11 @@ const RegistrationSection = forwardRef<HTMLElement, Props>(
             Register your team for {event.name} ({event.date}).
           </p>
 
-          <form className="registration-form" onSubmit={handleSubmit} noValidate>
+          <form
+            className="registration-form"
+            onSubmit={handleSubmit}
+            noValidate
+          >
             <div className="reg-field">
               <label htmlFor="reg-team-name">Team name</label>
               <input
@@ -242,9 +246,7 @@ const RegistrationSection = forwardRef<HTMLElement, Props>(
                 value={form.teamName}
                 onChange={(e) => updateField("teamName", e.target.value)}
                 aria-invalid={Boolean(errors.teamName)}
-                aria-describedby={
-                  errors.teamName ? "err-team-name" : undefined
-                }
+                aria-describedby={errors.teamName ? "err-team-name" : undefined}
                 disabled={isBusy}
               />
               {errors.teamName && (
@@ -381,7 +383,10 @@ const RegistrationSection = forwardRef<HTMLElement, Props>(
                   name="teamSize"
                   value={form.teamSize}
                   onChange={(e) =>
-                    updateField("teamSize", clampTeamSize(Number(e.target.value)))
+                    updateField(
+                      "teamSize",
+                      clampTeamSize(Number(e.target.value)),
+                    )
                   }
                   aria-invalid={Boolean(errors.teamSize)}
                   disabled={isBusy}

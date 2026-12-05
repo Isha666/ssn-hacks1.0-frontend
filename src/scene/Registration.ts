@@ -619,14 +619,7 @@ export function createRegistration(f: Finishes) {
     2.36,
     0,
   );
-  mesh(
-    new T.CylinderGeometry(0.5, 0.5, 0.07, 32),
-    dark,
-    tankGroup,
-    0,
-    2.24,
-    0,
-  );
+  mesh(new T.CylinderGeometry(0.5, 0.5, 0.07, 32), dark, tankGroup, 0, 2.24, 0);
 
   // 50% etched gauge decal on front cylinder face
   const gaugeTex = createGaugeTexture();
@@ -1045,9 +1038,7 @@ export function createRegistration(f: Finishes) {
 
   // Compute outlet relative to machineRoot
   printer.updateMatrixWorld(true);
-  const outlet = outletLocalPrinter
-    .clone()
-    .applyMatrix4(printer.matrix);
+  const outlet = outletLocalPrinter.clone().applyMatrix4(printer.matrix);
 
   let currentReceiptKey = "";
   let smoothedFill = 0.24;
@@ -1151,7 +1142,11 @@ export function updateRegistration(
 
   reg.state.smoothedFill = reduced
     ? targetFill
-    : T.MathUtils.lerp(reg.state.smoothedFill, targetFill, 1 - Math.exp(-5.5 * dt));
+    : T.MathUtils.lerp(
+        reg.state.smoothedFill,
+        targetFill,
+        1 - Math.exp(-5.5 * dt),
+      );
 
   const targetFeed =
     live.feedOverride !== undefined
@@ -1191,7 +1186,10 @@ export function updateRegistration(
   const deltaFeed = reg.state.smoothedFeed - reg.state.lastFeedTick;
   reg.state.lastFeedTick = reg.state.smoothedFeed;
   reg.state.rollerSpin += (deltaFeed * 4.1) / 0.42;
-  if (!reduced && (live.workflow === "validating" || live.workflow === "printing")) {
+  if (
+    !reduced &&
+    (live.workflow === "validating" || live.workflow === "printing")
+  ) {
     reg.state.rollerSpin += dt * (live.workflow === "printing" ? 1.8 : 2.8);
   }
   reg.roller.rotation.x = reg.state.rollerSpin;

@@ -652,3 +652,103 @@ test("Time Engine scroll, milestones and reverse transition stay readable", asyn
   );
   expect(errors).toEqual([]);
 });
+
+test("registration prints a physical 3D receipt after validation, updates ink level, and reverses cleanly", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  await page.goto("/");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+
+  // Navigate directly via top-right Register action
+  await page.getByRole("link", { name: "Register", exact: true }).click();
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "registration",
+    { timeout: 10000 },
+  );
+  await expect(page.locator(".registration-panel h2")).toContainText(
+    "Make it official.",
+  );
+
+  // Invalid submission focuses first invalid field without printing
+  await page.getByRole("button", { name: /Register team/i }).click();
+  await expect(page.locator("#reg-team-name")).toBeFocused();
+  const idleFeed = Number(
+    await page.locator(".webgl canvas").getAttribute("data-reg-feed"),
+  );
+  expect(idleFeed).toBeLessThan(0.25);
+
+  // Changing team size dynamically toggles member fields
+  await page.locator("#reg-team-size").selectOption("2");
+  await expect(page.locator("#reg-member-0-name")).toBeVisible();
+  await page.locator("#reg-team-name").fill("Quantum Pulse");
+  await page.locator("#reg-leader-name").fill("Kavya Nair");
+  await page.locator("#reg-leader-phone").fill("+91 98401 22334");
+  await page.locator("#reg-leader-email").fill("kavya@ssn.edu.in");
+  await page.locator("#reg-college").fill("SSN College of Engineering");
+  await page.locator("#reg-member-0-name").fill("Rohan Verma");
+  await page.locator("#reg-member-0-email").fill("rohan@ssn.edu.in");
+
+  // Submit -> physical receipt emerges (~1s / instant on reduced) & honest payment state
+  await page.getByRole("button", { name: /Register team/i }).click();
+  await expect(page.locator(".registration-status")).toContainText(
+    "Quantum Pulse",
+  );
+  await expect(page.locator(".registration-status")).toContainText(
+    "PAYMENT PENDING",
+  );
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/i }),
+  ).toBeDisabled();
+  await expect
+    .poll(async () =>
+      Number(await page.locator(".webgl canvas").getAttribute("data-reg-feed")),
+    )
+    .toBeGreaterThan(0.95);
+  await page.screenshot({
+    path: info.outputPath("registration-printed.png"),
+  });
+
+  // Check phone viewport layout fits header and controls without overflow
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate((position) => {
+    const journey = document.querySelector(".journey") as HTMLElement;
+    scrollTo({
+      top: (journey.offsetHeight - innerHeight) * position,
+      behavior: "instant",
+    });
+  }, journeyScrollPosition(2.42));
+  const phoneLayout = await page.evaluate(() => {
+    const regLink = document
+      .querySelector('.site-header a[href="#registration"]')
+      ?.getBoundingClientRect();
+    return {
+      overflowX: document.documentElement.scrollWidth > innerWidth,
+      headerFits: Boolean(regLink && regLink.right <= innerWidth + 1),
+    };
+  });
+  expect(phoneLayout.overflowX).toBe(false);
+  expect(phoneLayout.headerFits).toBe(true);
+
+  // Reverse scroll smoothly restores Time Engine
+  await page.evaluate((position) => {
+    const journey = document.querySelector(".journey") as HTMLElement;
+    scrollTo({
+      top: (journey.offsetHeight - innerHeight) * position,
+      behavior: "instant",
+    });
+  }, journeyScrollPosition(1.824));
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "timeline",
+  );
+  expect(errors).toEqual([]);
+});

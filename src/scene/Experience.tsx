@@ -1118,7 +1118,8 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
         aim.x = mix(aim.x, bridgePt.x, arc * 0.14);
       } else {
         // Time Engine -> Registration continuous bridge handoff
-        const bridgePt = parts.timelineToRegistration.curve.getPointAt(tTimeToReg);
+        const bridgePt =
+          parts.timelineToRegistration.curve.getPointAt(tTimeToReg);
         const arc = Math.sin(tTimeToReg * Math.PI);
         camera.position.copy(timelineCamPos).lerp(regCamPos, tTimeToReg);
         camera.position.y += arc * 0.55;
@@ -1129,8 +1130,10 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
       if (timelineLocal > 0)
         gl.domElement.dataset.timeFocus = timelineLocal.toFixed(3);
       if (regLocal > 0) {
-        gl.domElement.dataset.regFeed = parts.registration.state.smoothedFeed.toFixed(3);
-        gl.domElement.dataset.regFill = parts.registration.state.smoothedFill.toFixed(3);
+        gl.domElement.dataset.regFeed =
+          parts.registration.state.smoothedFeed.toFixed(3);
+        gl.domElement.dataset.regFill =
+          parts.registration.state.smoothedFill.toFixed(3);
       }
       if (
         Math.abs(trackCamFocus.current - bay) > 0.002 ||

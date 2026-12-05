@@ -19,11 +19,7 @@ export interface RegistrationFormData {
 export type RegistrationErrors = Partial<Record<string, string>>;
 
 export type RegistrationWorkflowStatus =
-  | "editing"
-  | "validating"
-  | "printing"
-  | "ready"
-  | "error";
+  "editing" | "validating" | "printing" | "ready" | "error";
 
 export type PaymentStatus = "pending" | "paid" | "cancelled" | "failed";
 
@@ -86,7 +82,9 @@ export function getRegistrationConfig(): RegistrationConfig {
   };
 }
 
-export function parsePaymentRedirectState(search: string): PaymentStatus | null {
+export function parsePaymentRedirectState(
+  search: string,
+): PaymentStatus | null {
   const params = new URLSearchParams(search);
   const raw = params.get("payment")?.toLowerCase();
   if (raw === "success" || raw === "paid") return "paid";

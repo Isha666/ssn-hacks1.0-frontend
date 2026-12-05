@@ -2904,7 +2904,6 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   }
 }
 
-
 /* ============================================================================
    REGISTRATION SECTION — FLOATING GLASS FORM, INK PROGRESS & PAYMENT BAR
    ============================================================================ */
@@ -2989,7 +2988,9 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   font-variant-numeric: tabular-nums;
 }
 .registration-panel h2 {
-  font: 700 clamp(28px, 3vw, 44px) / 1 Syne, sans-serif;
+  font:
+    700 clamp(28px, 3vw, 44px) / 1 Syne,
+    sans-serif;
   letter-spacing: -0.05em;
   margin: 0;
   color: #ffffff;
@@ -3033,7 +3034,9 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   border: 1px solid rgba(154, 232, 214, 0.24);
   background: rgba(8, 17, 22, 0.65);
   color: #f4fffc;
-  font: 400 13px / 1.2 Space, sans-serif;
+  font:
+    400 13px / 1.2 Space,
+    sans-serif;
   transition:
     border-color 0.2s,
     box-shadow 0.2s,
@@ -3110,7 +3113,9 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   border: 1px solid rgba(178, 255, 232, 0.6);
   background: linear-gradient(125deg, #b8ffea, #5de4bb);
   color: #091d17;
-  font: 600 14px / 1 Space, sans-serif;
+  font:
+    600 14px / 1 Space,
+    sans-serif;
   box-shadow:
     0 8px 26px rgba(72, 238, 188, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
@@ -3208,7 +3213,9 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   background: rgba(10, 26, 28, 0.72);
   backdrop-filter: blur(12px);
   color: #e9fff9;
-  font: 500 13.5px / 1 Space, sans-serif;
+  font:
+    500 13.5px / 1 Space,
+    sans-serif;
   box-shadow: 0 0 22px rgba(95, 250, 209, 0.18);
   transition:
     border-color 0.25s,
