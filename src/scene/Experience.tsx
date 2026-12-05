@@ -18,8 +18,8 @@ import { createPendulums, stepPendulums } from "../motion/pendulums";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
   chapter,
-  clamp,
   helixTravel,
+  journeyMint,
   journeyWarmth,
   prizeArrival,
   pathReveal,
@@ -29,6 +29,7 @@ import {
   spring,
   trackProgress,
   timelineProgress,
+  registrationProgress,
 } from "../motion/choreography";
 import {
   createCard,
@@ -46,7 +47,12 @@ import {
 } from "./FactoryParts";
 import { createTracks, updateTracks } from "./Tracks";
 import { createTimeline, updateTimeline } from "./Timeline";
+import { createRegistration, updateRegistration } from "./Registration";
 import { milestones } from "../content/event";
+import type {
+  RegistrationRecord,
+  RegistrationWorkflowStatus,
+} from "../content/registration";
 
 function createBridgeConduit(
   f: ReturnType<typeof materials>,
@@ -151,6 +157,9 @@ export interface MotionModel {
   reduced: boolean;
   visible: boolean;
   view: ViewInput;
+  regCompletion: number;
+  regWorkflow: RegistrationWorkflowStatus;
+  regRecord: RegistrationRecord | null;
 }
 interface Props {
   model: MutableRefObject<MotionModel>;
@@ -204,8 +213,10 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
       prize = prizeMechanism(f),
       tracks = createTracks(f),
       timeline = createTimeline(f, milestones),
+      registration = createRegistration(f),
       prizeToTracks = createBridgeConduit(f, "#ffc13b", "#67f5ff"),
       tracksToTimeline = createBridgeConduit(f, "#67f5ff", "#ff648f"),
+      timelineToRegistration = createBridgeConduit(f, "#ff648f", "#5ffad1"),
       pendulums = createPendulums(prize.colliders),
       magic = magicField(),
       coins = floatingCoins(gl.domElement.clientWidth < 650 ? 24 : 42),
@@ -237,8 +248,10 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
       ...cards.map((card) => card.root),
       tracks.root,
       timeline.root,
+      registration.root,
       prizeToTracks.root,
       tracksToTimeline.root,
+      timelineToRegistration.root,
     );
     // Only the fact cards need hit testing; background particles and coins use the global cursor.
     const interactive = new Set<T.Object3D>([
@@ -344,8 +357,10 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
       outlet,
       tracks,
       timeline,
+      registration,
       prizeToTracks,
       tracksToTimeline,
+      timelineToRegistration,
     };
   }, [gl, scene, camera]);
   useEffect(() => {
@@ -419,7 +434,8 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
       phone = size.width < 600,
       scale = phone ? 0.48 : portrait ? 0.65 : 0.88,
       center = portrait ? 14 : 16.8,
-      timelineScale = phone ? 0.56 : portrait ? 0.72 : 0.84;
+      timelineScale = phone ? 0.56 : portrait ? 0.72 : 0.84,
+      regScale = phone ? 0.54 : portrait ? 0.7 : 0.9;
     parts.thread.setDestination(
       new T.Vector3(-4.95 * scale, 3.8 * scale, 0)
         .applyAxisAngle(new T.Vector3(0, 1, 0), -0.18)
@@ -448,6 +464,16 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
     const timelineIn = parts.timeline.machine.localToWorld(
       parts.timeline.inlet.clone(),
     );
+    const timelineOut = parts.timeline.machine.localToWorld(
+      parts.timeline.outlet.clone(),
+    );
+
+    parts.registration.root.position.set(80, 0, -1.5);
+    parts.registration.machine.scale.setScalar(regScale);
+    parts.registration.root.updateMatrixWorld(true);
+    const regIn = parts.registration.machine.localToWorld(
+      parts.registration.inlet.clone(),
+    );
 
     parts.prizeToTracks.setEndpoints(
       prizeOut,
@@ -460,6 +486,12 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
       tracksOut.clone().add(new T.Vector3(2.8, -0.45, 0.7)),
       timelineIn.clone().add(new T.Vector3(-3.2, -1.4, 0.45)),
       timelineIn,
+    );
+    parts.timelineToRegistration.setEndpoints(
+      timelineOut,
+      timelineOut.clone().add(new T.Vector3(2.2, -1.03, 0.28)),
+      regIn.clone().add(new T.Vector3(-3.0, -0.25, 0.35)),
+      regIn,
     );
 
     invalidate();
@@ -592,9 +624,11 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
     motion.current.vy = pointerY.velocity;
     const trackLocal = trackProgress(p),
       timelineLocal = timelineProgress(p),
+      regLocal = registrationProgress(p),
       gather = smooth(0.09, 0.25, p),
       travel = smooth(0.84, 0.935, p),
       warmth = journeyWarmth(p),
+      mint = journeyMint(p),
       ride = helixTravel(p),
       scale = phone ? 0.64 : portrait ? 0.86 : 1;
     const { engine, thread, cards, dust, prize } = parts;
@@ -883,8 +917,24 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
       m.reduced || m.paused,
       phone ? 0.56 : portrait ? 0.72 : 0.84,
     );
+    updateRegistration(
+      parts.registration,
+      regLocal,
+      p,
+      t,
+      dt,
+      m.reduced || m.paused,
+      phone ? 0.54 : portrait ? 0.7 : 0.9,
+      {
+        completion: m.regCompletion,
+        workflow: m.regWorkflow,
+        record: m.regRecord,
+      },
+      gl.getPixelRatio(),
+    );
     parts.prizeToTracks.setReveal(smooth(0.995, 1.115, p), t);
     parts.tracksToTimeline.setReveal(smooth(1.5, 1.65, p), t);
+    parts.timelineToRegistration.setReveal(smooth(2.0, 2.22, p), t);
     prize.root.scale.setScalar(phone ? 0.48 : portrait ? 0.65 : 0.88);
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
@@ -950,8 +1000,10 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
     gl.domElement.dataset.collisions = String(parts.pendulums.collisions);
     parts.background.material.uniforms.time.value = t;
     parts.background.material.uniforms.warmth.value = warmth;
+    parts.background.material.uniforms.mint.value = mint;
     parts.floor.mist.uniforms.time.value = t;
     parts.floor.mist.uniforms.warmth.value = warmth;
+    parts.floor.mist.uniforms.mint.value = mint;
     // Scroll samples the very same arc-length-parameterized curve used by the wire.
     const anchor = thread.pointAt(travel),
       start = thread.curve.getPointAt(0),
@@ -1028,7 +1080,23 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
 
       const tPrizeToTracks = smooth(0.995, 1.115, p);
       const tTracksToTime = smooth(1.5, 1.66, p);
-      const tTimeExit = smooth(2.02, 2.14, p);
+      const tTimeToReg = smooth(2.02, 2.28, p);
+
+      const regScale = phone ? 0.54 : portrait ? 0.7 : 0.9;
+      const regCamPos = portrait
+        ? new T.Vector3(
+            80 + (phone ? 2.5 : 2.3) * regScale,
+            phone ? 2.55 : 2.35,
+            phone ? 21.8 : 18.8,
+          )
+        : new T.Vector3(77.55, 0.45, aspect < 1.5 ? 17.6 : 16.0);
+      const regAim = portrait
+        ? new T.Vector3(
+            80 + (phone ? 2.5 : 2.3) * regScale,
+            phone ? 2.15 : 1.95,
+            0.25,
+          )
+        : new T.Vector3(78.25, -0.42, 0.25);
 
       if (tTracksToTime <= 0.001) {
         // Prizes -> Tracks bridge transition
@@ -1039,7 +1107,7 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
         camera.position.z += arc * 1.2;
         aim.lerp(tracksAim, tPrizeToTracks);
         aim.x = mix(aim.x, bridgePt.x, arc * 0.16);
-      } else if (tTimeExit <= 0.001) {
+      } else if (tTimeToReg <= 0.001) {
         // Tracks -> Time Engine bridge transition
         const bridgePt = parts.tracksToTimeline.curve.getPointAt(tTracksToTime);
         const arc = Math.sin(tTracksToTime * Math.PI);
@@ -1049,31 +1117,33 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
         aim.copy(tracksAim).lerp(timelineAim, tTracksToTime);
         aim.x = mix(aim.x, bridgePt.x, arc * 0.14);
       } else {
-        // Time Engine -> outgoing Registration conduit
-        const exitU = clamp((p - 2.02) / 0.12);
-        const exitPt = parts.timeline.machine.localToWorld(
-          parts.timeline.outgoing.getPointAt(exitU),
-        );
-        const exitAhead = parts.timeline.machine.localToWorld(
-          parts.timeline.outgoing.getPointAt(Math.min(1, exitU + 0.08)),
-        );
-        camera.position
-          .copy(timelineCamPos)
-          .lerp(
-            new T.Vector3(
-              exitPt.x - (portrait ? 0 : 1.5),
-              exitPt.y + 3.2,
-              exitPt.z + (portrait ? 20 : 17.5),
-            ),
-            tTimeExit,
-          );
-        aim
-          .copy(timelineAim)
-          .lerp(exitAhead.add(new T.Vector3(0, 1.0, 0)), tTimeExit);
+        // Time Engine -> Registration continuous bridge handoff
+        const bridgePt = parts.timelineToRegistration.curve.getPointAt(tTimeToReg);
+        const arc = Math.sin(tTimeToReg * Math.PI);
+        camera.position.copy(timelineCamPos).lerp(regCamPos, tTimeToReg);
+        camera.position.y += arc * 0.55;
+        camera.position.z += arc * 1.3;
+        aim.copy(timelineAim).lerp(regAim, tTimeToReg);
+        aim.x = mix(aim.x, bridgePt.x, arc * 0.12);
       }
       if (timelineLocal > 0)
         gl.domElement.dataset.timeFocus = timelineLocal.toFixed(3);
-      if (Math.abs(trackCamFocus.current - bay) > 0.002) settling = true;
+      if (regLocal > 0) {
+        gl.domElement.dataset.regFeed = parts.registration.state.smoothedFeed.toFixed(3);
+        gl.domElement.dataset.regFill = parts.registration.state.smoothedFill.toFixed(3);
+      }
+      if (
+        Math.abs(trackCamFocus.current - bay) > 0.002 ||
+        m.regWorkflow === "validating" ||
+        m.regWorkflow === "printing" ||
+        (p > 2.01 &&
+          Math.abs(
+            parts.registration.state.smoothedFeed -
+              (m.regWorkflow === "ready" ? 1 : 0.14),
+          ) > 0.004)
+      ) {
+        settling = true;
+      }
     }
     const inspecting = applyInspection(
       camera,

@@ -103,12 +103,15 @@ describe("the continuous factory journey", () => {
     expect(once.position).toBeGreaterThan(0);
     expect(once.position).toBeLessThan(1);
   });
-  it("extends scroll after Tracks while preserving every existing global stop", () => {
+  it("extends scroll after Timeline while preserving every earlier global stop", () => {
     expect(journeyProgress(0)).toBe(0);
-    expect(journeyProgress(0.6)).toBeCloseTo(1.02, 12);
-    expect(journeyProgress(0.8)).toBeCloseTo(1.58, 12);
-    expect(journeyProgress(1)).toBeCloseTo(2.14, 12);
-    for (const progress of [0, 0.28, 0.62, 0.845, 0.985, 1.02, 1.58, 1.7, 2.14])
+    expect(journeyProgress(0.5)).toBeCloseTo(1.02, 12);
+    expect(journeyProgress(2 / 3)).toBeCloseTo(1.58, 12);
+    expect(journeyProgress(5 / 6)).toBeCloseTo(2.14, 12);
+    expect(journeyProgress(1)).toBeCloseTo(2.7, 12);
+    for (const progress of [
+      0, 0.28, 0.62, 0.845, 0.985, 1.02, 1.58, 1.7, 2.14, 2.42, 2.7,
+    ])
       expect(journeyProgress(journeyScrollPosition(progress))).toBeCloseTo(
         progress,
         12,

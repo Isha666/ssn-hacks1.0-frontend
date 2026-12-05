@@ -675,7 +675,7 @@ export function updateTimeline(
 
   timeline.root.position.set(54, 0, -1.5);
   const exit = smooth(0.84, 1, local);
-  timeline.machine.scale.setScalar(scale * (1 - exit * 0.12));
+  timeline.machine.scale.setScalar(scale);
   timeline.machine.rotation.y = 0.018 * exit;
 
   // Align each milestone band upright facing +Z when selected
@@ -708,7 +708,7 @@ export function updateTimeline(
     ? 0.85
     : 0.68 + 0.28 * Math.sin(animT * 1.8);
 
-  const exitCable = smooth(0.8, 1, local);
+  const exitCable = smooth(0.76, 0.94, local);
   for (const pipe of timeline.outPipes) {
     const geo = (pipe as T.Mesh).geometry;
     geo.setDrawRange(0, Math.floor(geo.index!.count * exitCable));

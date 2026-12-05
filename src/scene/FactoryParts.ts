@@ -17,10 +17,11 @@ export function atmosphere() {
       time: { value: 0 },
       aspect: { value: 1 },
       warmth: { value: 0 },
+      mint: { value: 0 },
     },
     vertexShader:
       "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}",
-    fragmentShader: `varying vec2 vUv;uniform float time,aspect,warmth;${noiseGLSL}void main(){vec2 p=vUv;float n=fbm(vec3(p*vec2(aspect,1.)*3.,time*.018));vec3 c=mix(vec3(.019,.018,.04),vec3(.055,.026,.008),warmth);float g=exp(-length((p-vec2(.87,.23))*vec2(2.,1.5))*3.);float h=exp(-length((p-vec2(.1,.1))*vec2(1.5,2.))*3.);c+=mix(vec3(.12,.035,.22),vec3(.26,.12,.018),warmth)*g*(.5+n)+mix(vec3(.015,.12,.13),vec3(.19,.085,.015),warmth)*h*(.4+n);float cloud=pow(max(0.,n-.3),3.)*.2;c+=vec3(.1,.06,.18)*cloud;gl_FragColor=vec4(c,1.);}`,
+    fragmentShader: `varying vec2 vUv;uniform float time,aspect,warmth,mint;${noiseGLSL}void main(){vec2 p=vUv;float n=fbm(vec3(p*vec2(aspect,1.)*3.,time*.018));vec3 baseNavy=vec3(.019,.018,.04);vec3 regMintBase=vec3(.014,.032,.038);vec3 c=mix(mix(baseNavy,vec3(.055,.026,.008),warmth),regMintBase,mint);float g=exp(-length((p-vec2(.87,.23))*vec2(2.,1.5))*3.);float h=exp(-length((p-vec2(.1,.1))*vec2(1.5,2.))*3.);vec3 gCol=mix(mix(vec3(.12,.035,.22),vec3(.26,.12,.018),warmth),vec3(.02,.24,.18),mint);vec3 hCol=mix(mix(vec3(.015,.12,.13),vec3(.19,.085,.015),warmth),vec3(.04,.18,.16),mint);c+=gCol*g*(.5+n)+hCol*h*(.4+n);float cloud=pow(max(0.,n-.3),3.)*.2;c+=mix(vec3(.1,.06,.18),vec3(.04,.16,.13),mint)*cloud;gl_FragColor=vec4(c,1.);}`,
   });
   const root = new T.Mesh(new T.PlaneGeometry(2, 2), material);
   root.frustumCulled = false;
@@ -57,9 +58,9 @@ export function reflectiveFloor() {
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    uniforms: { time: { value: 0 }, warmth: { value: 0 } },
+    uniforms: { time: { value: 0 }, warmth: { value: 0 }, mint: { value: 0 } },
     vertexShader: vertex,
-    fragmentShader: `varying vec2 vUv;uniform float time,warmth;${noiseGLSL}void main(){vec2 p=(vUv-.5)*2.;float n=fbm(vec3(p*7.,time*.025));float glow=exp(-length(p*vec2(.8,3.))*3.)*.25;vec3 c=mix(vec3(.4,.1,.9),vec3(.1,.6,.7),smoothstep(-.4,.5,p.x));c=mix(c,vec3(.8,.32,.04),warmth*.7);gl_FragColor=vec4(c,glow*(n+.25));}`,
+    fragmentShader: `varying vec2 vUv;uniform float time,warmth,mint;${noiseGLSL}void main(){vec2 p=(vUv-.5)*2.;float n=fbm(vec3(p*7.,time*.025));float glow=exp(-length(p*vec2(.8,3.))*3.)*.25;vec3 c=mix(vec3(.4,.1,.9),vec3(.1,.6,.7),smoothstep(-.4,.5,p.x));c=mix(c,vec3(.8,.32,.04),warmth*.7);c=mix(c,vec3(.12,.85,.62),mint*.78);gl_FragColor=vec4(c,glow*(n+.25));}`,
   });
   mesh(new T.PlaneGeometry(35, 35), mist, root, 0, -4.52, 0).rotation.x =
     -Math.PI / 2;

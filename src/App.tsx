@@ -25,9 +25,11 @@ import {
   trackStop,
   timelineProgress,
   timelineStop,
+  registrationStop,
 } from "./motion/choreography";
 import { defaultView } from "./scene/SceneInput";
 import type { MotionModel } from "./scene/Experience";
+import RegistrationSection from "./features/registration/RegistrationSection";
 const Experience = lazy(() => import("./scene/Experience"));
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 class SceneBoundary extends Component<
@@ -126,6 +128,7 @@ export default function App() {
     prizes = useRef<HTMLElement>(null),
     tracks = useRef<HTMLElement>(null),
     timeline = useRef<HTMLElement>(null),
+    registration = useRef<HTMLElement>(null),
     description = useRef<HTMLDivElement>(null),
     brochure = useRef<HTMLDivElement>(null),
     pagination = useRef<HTMLDivElement>(null),
@@ -156,6 +159,9 @@ export default function App() {
     reduced,
     visible: true,
     view: defaultView(),
+    regCompletion: 0,
+    regWorkflow: "editing",
+    regRecord: null,
   });
   const wake = useCallback(
     () => window.dispatchEvent(new Event("scene-invalidate")),
@@ -175,9 +181,11 @@ export default function App() {
                 ? "tracks"
                 : hash === "timeline"
                   ? "timeline-fallback"
-                  : "facts",
+                  : hash === "registration"
+                    ? "registration-fallback"
+                    : "facts",
         );
-        if (fallback && hash === "timeline") {
+        if (fallback && (hash === "timeline" || hash === "registration")) {
           fallback.inert = false;
           fallback.setAttribute("aria-hidden", "false");
         }
@@ -197,9 +205,11 @@ export default function App() {
             ? 1.01
             : hash === "timeline"
               ? 1.57
-              : hash === "about" && progress === stops.about
-                ? 0.08
-                : progress;
+              : hash === "registration"
+                ? 2.08
+                : hash === "about" && progress === stops.about
+                  ? 0.08
+                  : progress;
       if (!reduced && entry !== progress) {
         window.scrollTo({
           top: top + Math.max(1, range) * journeyScrollPosition(entry),
@@ -313,6 +323,9 @@ export default function App() {
           c.prizes = 1;
           c.cards = 1;
           c.description = 1;
+          c.tracks = 1;
+          c.timeline = 1;
+          c.registration = 1;
         }
         for (const node of [description.current, brochure.current]) {
           if (node) {
@@ -326,6 +339,7 @@ export default function App() {
         el.style.setProperty("--prizes", String(c.prizes));
         el.style.setProperty("--tracks", String(c.tracks));
         el.style.setProperty("--timeline", String(c.timeline));
+        el.style.setProperty("--registration", String(c.registration));
         el.style.setProperty("--description", String(c.description));
         el.style.setProperty("--folio-open", String(smooth(0.8, 0.865, p)));
         el.style.setProperty("--cards", String(c.cards));
@@ -343,7 +357,9 @@ export default function App() {
                 ? "prizes"
                 : p < 1.58
                   ? "tracks"
-                  : "timeline";
+                  : p < 2.14
+                    ? "timeline"
+                    : "registration";
         el.dataset.chapter = current;
         if (sectionRef.current !== current) {
           sectionRef.current = current;
@@ -391,6 +407,11 @@ export default function App() {
           timeline.current.inert = !visible;
           timeline.current.setAttribute("aria-hidden", String(!visible));
         }
+        if (registration.current) {
+          const visible = c.registration > 0.15;
+          registration.current.inert = !visible;
+          registration.current.setAttribute("aria-hidden", String(!visible));
+        }
         wake();
       };
       gsap.to(model.current, {
@@ -422,7 +443,8 @@ export default function App() {
       location.hash === "#about" ||
       location.hash === "#prizes" ||
       location.hash === "#tracks" ||
-      location.hash === "#timeline"
+      location.hash === "#timeline" ||
+      location.hash === "#registration"
     ) {
       const key = location.hash.slice(1),
         id = setTimeout(
@@ -434,7 +456,9 @@ export default function App() {
                   ? trackStop(0)
                   : key === "timeline"
                     ? timelineStop(2)
-                    : stops.prizes,
+                    : key === "registration"
+                      ? registrationStop
+                      : stops.prizes,
               key,
             ),
           180,
@@ -514,9 +538,17 @@ export default function App() {
           >
             Timeline
           </a>
-          <button className="pill small" onClick={() => open("registration")}>
+          <a
+            className="pill small"
+            href="#registration"
+            aria-current={section === "registration" ? "location" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate(registrationStop, "registration");
+            }}
+          >
             Register
-          </button>
+          </a>
         </nav>
       </header>
       <main
@@ -836,6 +868,13 @@ export default function App() {
               </ul>
             </div>
           </section>
+          <RegistrationSection
+            ref={registration}
+            model={model}
+            reduced={reduced}
+            wake={wake}
+            failed={failed}
+          />
           <aside className="chapter-nav" aria-label="Journey sections">
             <a
               href="#home"
@@ -886,6 +925,16 @@ export default function App() {
               }}
             >
               The time engine
+            </a>
+            <a
+              href="#registration"
+              aria-current={section === "registration" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(registrationStop, "registration");
+              }}
+            >
+              Registration
             </a>
           </aside>
           <div className="scene-controls" aria-label="3D model controls">
@@ -945,7 +994,9 @@ export default function App() {
                     ? "EXPLORE THE TRACK GALLERY"
                     : section === "timeline"
                       ? "SCROLL THROUGH MILESTONES"
-                      : "KEEP BUILDING THE IMPOSSIBLE"}
+                      : section === "registration"
+                        ? "COMPLETE TEAM REGISTRATION"
+                        : "KEEP BUILDING THE IMPOSSIBLE"}
             </span>
             <button
               className="motion-toggle"
