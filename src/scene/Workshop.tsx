@@ -168,12 +168,25 @@ function Scene({ model, onReady }: Props) {
     const cam = camera as T.PerspectiveCamera;
     const distance = wide ? 13.2 : 17.5;
     const sway = animate ? 1 : 0;
+    // Scroll swings the camera around each sculpture while the framing offset holds,
+    // so the stage keeps moving under the copy instead of sitting still.
+    const yaw =
+        0.34 * Math.sin(m.progress * Math.PI * 4.5) +
+        arc * 0.5 +
+        m.pointerX * 0.12 * sway,
+      radius = distance + arc * 3.2,
+      cy = Math.cos(yaw),
+      sy = Math.sin(yaw);
     cam.position.set(
-      fx + m.pointerX * 0.9 * sway + Math.sin(frac * Math.PI * 2) * arc * 1.5,
-      fy + (wide ? 0.9 : 2.2) + drop - m.pointerY * 0.5 * sway,
-      distance + arc * 3.2,
+      sy * radius + fx * cy,
+      fy +
+        (wide ? 0.9 : 2.2) +
+        drop -
+        m.pointerY * 0.5 * sway +
+        Math.sin(m.progress * Math.PI * 3) * 0.6,
+      cy * radius - fx * sy,
     );
-    cam.lookAt(fx, fy + (wide ? 0.25 : -1.6) + drop * 0.55, 0);
+    cam.lookAt(fx * cy, fy + (wide ? 0.25 : -1.6) + drop * 0.55, -fx * sy);
     if (cam.fov !== (wide ? 38 : 44)) {
       cam.fov = wide ? 38 : 44;
       cam.updateProjectionMatrix();
@@ -314,8 +327,12 @@ function Scene({ model, onReady }: Props) {
     // ---------------- Oracle
     const or = parts.oracle;
     const count = or.tokens.length;
-    const active = clamp(m.faqIndex, 0, count - 1);
-    const goal = Math.PI / 2 - or.tokens[active].base;
+    const phase = clamp(m.faqPhase, 0, count - 1),
+      active = Math.round(phase);
+    // Scroll turns the orbit continuously; each question faces the viewer at its stop.
+    // Aim the active token at the camera's bearing, offset slightly toward the copy.
+    const bearing = Math.atan2(cam.position.z, cam.position.x) - 0.35;
+    const goal = bearing - (phase / count) * Math.PI * 2;
     const turn = wrap(goal - s.orbit);
     if (m.reduced) s.orbit += turn;
     else {
@@ -333,18 +350,13 @@ function Scene({ model, onReady }: Props) {
       r.rotation.y += animate ? dt * (0.05 - i * 0.03) : 0;
     });
     or.tokens.forEach((token, i) => {
-      const isActive = i === active,
-        visible = m.faqVisible[i] ?? true;
+      const isActive = i === active;
       token.scale = mix(
         token.scale,
-        isActive ? 1.55 : visible ? 1 : 0.5,
+        isActive ? 1.55 : 1,
         m.reduced ? 1 : Math.min(1, dt * 6),
       );
-      token.dim = mix(
-        token.dim,
-        visible ? 1 : 0.25,
-        m.reduced ? 1 : Math.min(1, dt * 5),
-      );
+      token.dim = mix(token.dim, 1, m.reduced ? 1 : Math.min(1, dt * 5));
       const angle = token.base + s.orbit,
         radius = 3.2 + (isActive ? 0.75 : 0);
       token.root.position.set(

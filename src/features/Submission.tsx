@@ -242,82 +242,20 @@ export default function Submission({
   const track = tracks.find((t) => t.id === draft.track);
   const percent = Math.round(completion * 100);
 
-  const log = [
-    {
-      ok: !errors.teamName,
-      text: draft.teamName.trim()
-        ? `crew handshake · ${draft.teamName.trim()}`
-        : "awaiting crew handshake",
-    },
-    {
-      ok: !errors.teamId,
-      text: !errors.teamId
-        ? `team id ${draft.teamId.toUpperCase()} verified`
-        : "team id unverified",
-    },
-    {
-      ok: !errors.email,
-      text: !errors.email
-        ? `uplink channel ${draft.email}`
-        : "no uplink channel",
-    },
-    {
-      ok: !errors.track,
-      text: track ? `track lock · ${track.code}` : "track unlocked",
-    },
-    {
-      ok: !errors.title && !errors.pitch,
-      text: draft.title.trim()
-        ? `payload “${draft.title.trim()}”`
-        : "payload unnamed",
-    },
-    {
-      ok: !errors.repo,
-      text: !errors.repo ? "repository linked" : "repository missing",
-    },
-    {
-      ok: !!draft.deck && !errors.deck,
-      text: draft.deck
-        ? `deck ${formatBytes(draft.deck.size)} attached`
-        : "deck not attached",
-      optional: true,
-    },
-    {
-      ok: !errors.original && !errors.rules,
-      text:
-        !errors.original && !errors.rules
-          ? "declarations signed"
-          : "declarations unsigned",
-    },
-  ];
-
   return (
-    <section
-      id="submit"
-      className="chapter submission"
-      ref={ref}
-      aria-labelledby={id("title")}
-    >
-      <header className="chapter-head">
-        <p className="eyebrow">THE UPLINK · PROJECT SUBMISSION</p>
-        <h2 id={id("title")}>
-          Transmit
-          <br />
-          your build<span>.</span>
-        </h2>
-        <p className="chapter-lead">
-          Twenty-four hours of work, sealed into one capsule. Charge it with
-          your crew, your build and your proof, then send it to the judges.
-        </p>
-        <p className="demo-flag">
-          <span aria-hidden="true">◇</span> Frontend preview · nothing is
-          uploaded or submitted
-        </p>
-      </header>
-
-      <div className="uplink">
+    <section className="ui uplink-ui" ref={ref} aria-labelledby={id("title")}>
+      <div className="uplink-col">
+        <header className="uplink-copy">
+          <p className="eyebrow">THE UPLINK · SUBMISSION</p>
+          <h2 id={id("title")}>
+            Transmit your build<span>.</span>
+          </h2>
+          <p className="uplink-caption">
+            Charge the capsule with your crew, build and proof, then send it to
+            the judges.
+          </p>
+        </header>
         <div className="console glass-panel" data-phase={phase}>
-          <span className="panel-sheen" aria-hidden="true" />
           {phase === "form" ? (
             <>
               <ol className="step-rail" aria-label="Submission steps">
@@ -1013,66 +951,58 @@ export default function Submission({
             )
           )}
         </div>
-
-        <aside className="uplink-hud" aria-label="Payload status">
-          <div
-            className="gauge"
-            style={{ "--charge": completion } as CSSProperties}
-          >
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle className="gauge-track" cx="60" cy="60" r="52" />
-              <circle
-                className="gauge-fill"
-                cx="60"
-                cy="60"
-                r="52"
-                pathLength="100"
-                strokeDasharray={`${percent} 100`}
-              />
-              {Array.from({ length: 40 }, (_, i) => (
-                <line
-                  key={i}
-                  className={i / 40 < completion ? "on" : ""}
-                  x1="60"
-                  y1="2"
-                  x2="60"
-                  y2="7"
-                  transform={`rotate(${i * 9} 60 60)`}
-                />
-              ))}
-            </svg>
-            <p>
-              <strong>{percent}%</strong>
-              <span>payload charge</span>
-            </p>
-          </div>
-          <div className="hud-readout">
-            <span>
-              Track <b>{track?.code ?? "unlocked"}</b>
-            </span>
-            <span>
-              Status{" "}
-              <b>
-                {phase === "sent"
-                  ? "received"
-                  : phase === "sending"
-                    ? "uplinking"
-                    : completion >= 0.99
-                      ? "ready"
-                      : "charging"}
-              </b>
-            </span>
-          </div>
-          <ul className="uplink-log" aria-label="Transmission log">
-            {log.map((line, i) => (
-              <li key={i} data-ok={line.ok} data-optional={line.optional}>
-                <span aria-hidden="true">{line.ok ? "◆" : "◇"}</span>
-                {line.text}
-              </li>
-            ))}
-          </ul>
-        </aside>
       </div>
+      <aside className="uplink-hud" aria-label="Payload status">
+        <div
+          className="gauge"
+          style={{ "--charge": completion } as CSSProperties}
+        >
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle className="gauge-track" cx="60" cy="60" r="52" />
+            <circle
+              className="gauge-fill"
+              cx="60"
+              cy="60"
+              r="52"
+              pathLength="100"
+              strokeDasharray={`${percent} 100`}
+            />
+            {Array.from({ length: 40 }, (_, i) => (
+              <line
+                key={i}
+                className={i / 40 < completion ? "on" : ""}
+                x1="60"
+                y1="2"
+                x2="60"
+                y2="7"
+                transform={`rotate(${i * 9} 60 60)`}
+              />
+            ))}
+          </svg>
+          <p>
+            <strong>{percent}%</strong>
+            <span>payload charge</span>
+          </p>
+        </div>
+        <div className="hud-readout">
+          <span>
+            Track <b>{track?.code ?? "unlocked"}</b>
+          </span>
+          <span>
+            Status{" "}
+            <b>
+              {phase === "sent"
+                ? "received"
+                : phase === "sending"
+                  ? "uplinking"
+                  : completion >= 0.99
+                    ? "ready"
+                    : "charging"}
+            </b>
+          </span>
+        </div>
+      </aside>
+      <p className="demo-note">Frontend preview · nothing is uploaded</p>
     </section>
   );
 }

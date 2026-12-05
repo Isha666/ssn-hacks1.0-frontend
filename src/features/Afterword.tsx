@@ -7,10 +7,17 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { clamp } from "../motion/choreography";
-import { createWorkshopModel, stationFromCentres } from "../motion/workshop";
+import {
+  afterChapter,
+  afterStops,
+  createWorkshopModel,
+  faqPhase,
+  faqStop,
+} from "../motion/workshop";
 import type { WorkshopModel } from "../motion/workshop";
+import { faqs } from "../content/sections";
 import Submission from "./Submission";
 import Faq from "./Faq";
 import Contact from "./Contact";
@@ -34,28 +41,41 @@ class WorkshopBoundary extends Component<
 }
 
 export type Touch = (patch: Partial<WorkshopModel>) => void;
+export type AfterChapter = "submit" | "faq" | "contact";
+const notes: Record<AfterChapter, string> = {
+  submit: "SCROLL TO DESCEND",
+  faq: "SCROLL TO TURN THE ORACLE",
+  contact: "SSN HACKS 1.0 · ORGANISED BY THE SSN CODING CLUB",
+};
 
 /**
- * Submission → FAQ → Contact. Native document flow over one shared, lazily loaded
- * Workshop canvas that travels between three sculptures as the sections scroll by.
+ * Submission → FAQ → Contact on one pinned stage, continuing the journey above:
+ * native scroll descends the shaft, swings the camera and turns the FAQ orbit while
+ * light overlays sit on top of the scene.
  */
 export default function Afterword({
   paused,
   reduced,
   onBrochure,
+  onPause,
+  onChapter,
 }: {
   paused: boolean;
   reduced: boolean;
   onBrochure: () => void;
+  onPause: () => void;
+  onChapter: (chapter: AfterChapter | null) => void;
 }) {
-  const region = useRef<HTMLDivElement>(null);
-  const sections = useRef<(HTMLElement | null)[]>([]);
+  const region = useRef<HTMLDivElement>(null),
+    stage = useRef<HTMLDivElement>(null),
+    overlays = useRef<(HTMLElement | null)[]>([]);
   const model = useRef<WorkshopModel>(createWorkshopModel(reduced, paused));
   const [near, setNear] = useState(false),
     [visible, setVisible] = useState(false),
     [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false),
-    [station, setStation] = useState(0);
+    [chapter, setChapter] = useState<AfterChapter>("submit"),
+    [question, setQuestion] = useState(0);
   const wake = useCallback(
     () => window.dispatchEvent(new Event("workshop-invalidate")),
     [],
@@ -66,6 +86,19 @@ export default function Afterword({
       wake();
     },
     [wake],
+  );
+  const goTo = useCallback(
+    (p: number) => {
+      const el = region.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + scrollY,
+        range = Math.max(1, el.offsetHeight - innerHeight);
+      window.scrollTo({
+        top: failed ? top : top + range * p,
+        behavior: reduced ? "instant" : "smooth",
+      });
+    },
+    [failed, reduced],
   );
   useEffect(() => {
     model.current.paused = paused;
@@ -100,22 +133,39 @@ export default function Afterword({
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const el = region.current;
-      if (!el) return;
-      const h = innerHeight;
-      const top = el.getBoundingClientRect().top;
-      model.current.enter = clamp(1 - top / h);
-      const centres = sections.current.map((s) => {
-        if (!s) return 0;
-        const r = s.getBoundingClientRect();
-        // Bias toward the section's upper part, where its headline lives.
-        return r.top + Math.min(r.height, h * 1.4) / 2 - h / 2;
+      const el = region.current,
+        st = stage.current;
+      if (!el || !st) return;
+      const rect = el.getBoundingClientRect(),
+        range = Math.max(1, rect.height - innerHeight),
+        p = clamp(-rect.top / range),
+        c = afterChapter(p),
+        phase = faqPhase(p);
+      if (failed) Object.assign(c, { submit: 1, faq: 1, contact: 1 });
+      Object.assign(model.current, {
+        progress: p,
+        station: c.station,
+        faqPhase: phase,
+        enter: clamp(1 - rect.top / innerHeight),
       });
-      const value = stationFromCentres(centres);
-      model.current.station = value;
+      st.style.setProperty("--submit", c.submit.toFixed(3));
+      st.style.setProperty("--faq", c.faq.toFixed(3));
+      st.style.setProperty("--contact", c.contact.toFixed(3));
+      st.style.setProperty("--progress", p.toFixed(4));
       el.style.setProperty("--enter", model.current.enter.toFixed(3));
-      el.style.setProperty("--station", value.toFixed(3));
-      setStation(Math.round(value));
+      [c.submit, c.faq, c.contact].forEach((amount, i) => {
+        const node = overlays.current[i];
+        if (!node) return;
+        node.inert = amount < 0.3;
+        node.setAttribute("aria-hidden", String(amount < 0.3));
+      });
+      const current: AfterChapter =
+        c.station < 0.5 ? "submit" : c.station < 1.5 ? "faq" : "contact";
+      setChapter(current);
+      setQuestion(Math.round(phase));
+      onChapter(
+        rect.top < innerHeight * 0.5 && rect.bottom > 0 ? current : null,
+      );
       wake();
     };
     const schedule = () => {
@@ -136,17 +186,33 @@ export default function Afterword({
       window.removeEventListener("resize", schedule);
       window.removeEventListener("pointermove", pointer);
     };
-  }, [wake]);
+  }, [wake, onChapter, failed]);
   const running = visible && !paused && !reduced;
+  const anchor = (p: number): CSSProperties => ({
+    top: `calc(${p} * (100% - 100svh))`,
+  });
   return (
     <div
       className={`afterword ${failed ? "no-webgl" : ""}`}
       ref={region}
-      data-station={station}
       data-ready={ready}
     >
-      <div className="workshop-stage" aria-hidden="true">
-        <div className="workshop-canvas">
+      <div className="seam" aria-hidden="true">
+        <i />
+      </div>
+      <div
+        id="submit"
+        className="scroll-anchor"
+        style={anchor(afterStops.submit)}
+      />
+      <div id="faq" className="scroll-anchor" style={anchor(afterStops.faq)} />
+      <div
+        id="contact"
+        className="scroll-anchor"
+        style={anchor(afterStops.contact)}
+      />
+      <div className="workshop-stage" ref={stage} data-chapter={chapter}>
+        <div className="workshop-canvas" aria-hidden="true">
           {near && !failed && (
             <WorkshopBoundary onError={() => setFailed(true)}>
               <Suspense fallback={null}>
@@ -159,33 +225,49 @@ export default function Afterword({
             </WorkshopBoundary>
           )}
         </div>
-        <div className="workshop-fallback" />
-        <div className="workshop-vignette" />
-        <div className="scene-grain" />
+        <div className="workshop-fallback" aria-hidden="true" />
+        <div className="workshop-vignette" aria-hidden="true" />
+        <div className="scene-grain" aria-hidden="true" />
+        <Submission
+          ref={(el) => {
+            overlays.current[0] = el;
+          }}
+          touch={touch}
+          model={model}
+        />
+        <Faq
+          ref={(el) => {
+            overlays.current[1] = el;
+          }}
+          active={question}
+          onSelect={(i) =>
+            goTo(faqStop(Math.max(0, Math.min(faqs.length - 1, i))))
+          }
+        />
+        <Contact
+          ref={(el) => {
+            overlays.current[2] = el;
+          }}
+          touch={touch}
+          onBrochure={onBrochure}
+        />
+        <div className="stage-footer workshop-footer">
+          <span className="scroll-note">{notes[chapter]}</span>
+          <button
+            className="motion-toggle"
+            aria-pressed={paused}
+            onClick={onPause}
+          >
+            {paused ? "Resume motion" : "Pause motion"}
+            <span aria-hidden="true">{paused ? "▷" : "Ⅱ"}</span>
+          </button>
+        </div>
+        <div className="progress-rail" aria-hidden="true">
+          <i>
+            <b />
+          </i>
+        </div>
       </div>
-      <div className="seam" aria-hidden="true">
-        <i />
-      </div>
-      <Submission
-        ref={(el) => {
-          sections.current[0] = el;
-        }}
-        touch={touch}
-        model={model}
-      />
-      <Faq
-        ref={(el) => {
-          sections.current[1] = el;
-        }}
-        touch={touch}
-      />
-      <Contact
-        ref={(el) => {
-          sections.current[2] = el;
-        }}
-        touch={touch}
-        onBrochure={onBrochure}
-      />
     </div>
   );
 }

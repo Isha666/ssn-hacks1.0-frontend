@@ -13,8 +13,10 @@ export interface WorkshopModel {
   track: TrackId | null;
   transmit: "idle" | "sending" | "sent";
   transmitStart: number;
-  faqIndex: number;
-  faqVisible: boolean[];
+  /** Continuous FAQ position driven by scroll (0..count-1). */
+  faqPhase: number;
+  /** Scroll progress through the pinned workshop, 0..1. */
+  progress: number;
   pulse: number;
   pointerX: number;
   pointerY: number;
@@ -34,8 +36,8 @@ export const createWorkshopModel = (
   track: null,
   transmit: "idle",
   transmitStart: 0,
-  faqIndex: 0,
-  faqVisible: faqs.map(() => true),
+  faqPhase: 0,
+  progress: 0,
   pulse: -10,
   pointerX: 0,
   pointerY: 0,
@@ -47,22 +49,33 @@ export const createWorkshopModel = (
 export const TRANSMIT_SECONDS = 2.8;
 
 /**
- * Maps section centres (relative to the viewport centre, in px) to a continuous station
- * value. Each station holds while its section fills the screen, then hands over quickly.
+ * Pinned-stage choreography for the shaft below the prizes. One scroll progress value
+ * drives the descent between stations, chapter overlays and the FAQ orbit, the same way
+ * the journey above maps scroll to its chapters.
  */
-export function stationFromCentres(centres: number[]) {
-  if (!centres.length || centres[0] >= 0) return 0;
-  for (let i = 0; i < centres.length - 1; i++) {
-    const a = centres[i],
-      b = centres[i + 1];
-    if (a <= 0 && b >= 0) {
-      const raw = b === a ? 0 : -a / (b - a);
-      // Hold near each section, travel through the middle of the gap.
-      return i + smooth(0.28, 0.72, raw);
-    }
-  }
-  return centres.length - 1;
+export const afterStops = {
+  submit: 0.1,
+  faq: 0.36,
+  faqEnd: 0.62,
+  contact: 0.9,
+} as const;
+export function afterChapter(p: number) {
+  return {
+    station: smooth(0.22, 0.34, p) + smooth(0.66, 0.78, p),
+    submit: 1 - smooth(0.2, 0.26, p),
+    faq: smooth(0.3, 0.36, p) * (1 - smooth(0.64, 0.7, p)),
+    contact: smooth(0.74, 0.8, p),
+  };
 }
+export function faqPhase(p: number, count = faqs.length) {
+  return (
+    clamp((p - afterStops.faq) / (afterStops.faqEnd - afterStops.faq)) *
+    (count - 1)
+  );
+}
+export const faqStop = (index: number, count = faqs.length) =>
+  afterStops.faq +
+  (index / Math.max(1, count - 1)) * (afterStops.faqEnd - afterStops.faq);
 
 export interface SubmissionDraft {
   teamName: string;

@@ -274,24 +274,7 @@ export default function App() {
       return () => clearTimeout(id);
     }
   }, [navigate]);
-  useEffect(() => {
-    // Track the post-journey sections for the header's current-location marker.
-    const ids = ["submit", "faq", "contact"];
-    const seen = new Map<string, boolean>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries)
-          seen.set(entry.target.id, entry.isIntersecting);
-        setLate(ids.filter((id) => seen.get(id)).at(-1) ?? null);
-      },
-      { rootMargin: "-45% 0px -45% 0px" },
-    );
-    ids.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, []);
+  const onLate = useCallback((chapter: string | null) => setLate(chapter), []);
   const current = (name: string) =>
     (late ? late === name : section === name) ? "location" : undefined;
   const open = (type: "brochure" | "registration") => {
@@ -311,7 +294,7 @@ export default function App() {
       >
         Skip to hackathon details
       </a>
-      <header className={`site-header ${late ? "solid" : ""}`}>
+      <header className="site-header">
         <a
           className="wordmark"
           href="#home"
@@ -654,6 +637,8 @@ export default function App() {
         paused={paused}
         reduced={reduced}
         onBrochure={() => open("brochure")}
+        onPause={() => setPaused((value) => !value)}
+        onChapter={onLate}
       />
       <dialog
         ref={dialog}

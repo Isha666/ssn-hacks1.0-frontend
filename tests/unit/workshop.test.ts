@@ -4,8 +4,11 @@ import {
   emptyDraft,
   filterFaqs,
   formatBytes,
+  afterChapter,
+  afterStops,
+  faqPhase,
+  faqStop,
   sealGrid,
-  stationFromCentres,
   stepErrors,
   validateDraft,
 } from "../../src/motion/workshop";
@@ -28,17 +31,44 @@ const complete = (): SubmissionDraft => ({
 });
 
 describe("the shaft descent", () => {
-  it("holds each station while its section is centred and descends monotonically", () => {
-    expect(stationFromCentres([400, 1800, 3600])).toBe(0);
-    expect(stationFromCentres([-1800, 0, 1800])).toBe(1);
-    expect(stationFromCentres([-3600, -1800, 0])).toBe(2);
-    expect(stationFromCentres([-9000, -7000, -5000])).toBe(2);
+  it("holds each station at its stop and descends monotonically", () => {
+    expect(afterChapter(afterStops.submit).station).toBe(0);
+    expect(afterChapter(afterStops.faq).station).toBe(1);
+    expect(afterChapter(afterStops.contact).station).toBe(2);
     let previous = 0;
-    for (let y = 0; y <= 3600; y += 50) {
-      const s = stationFromCentres([-y, 1800 - y, 3600 - y]);
-      expect(s).toBeGreaterThanOrEqual(previous);
-      previous = s;
+    for (let p = 0; p <= 1; p += 0.005) {
+      const c = afterChapter(p);
+      expect(c.station).toBeGreaterThanOrEqual(previous);
+      previous = c.station;
+      // Some chapter is always readable or arriving; no blank stretch.
+      expect(
+        c.submit + c.faq + c.contact + Math.min(1, c.station % 1 ? 1 : 0),
+      ).toBeGreaterThan(0);
     }
+  });
+  it("shows exactly one chapter at each stop", () => {
+    const at = (p: number) => afterChapter(p);
+    expect(at(afterStops.submit)).toMatchObject({
+      submit: 1,
+      faq: 0,
+      contact: 0,
+    });
+    expect(at(afterStops.faq + 0.1)).toMatchObject({
+      submit: 0,
+      faq: 1,
+      contact: 0,
+    });
+    expect(at(afterStops.contact)).toMatchObject({
+      submit: 0,
+      faq: 0,
+      contact: 1,
+    });
+  });
+  it("scrubs through every question and lands each on its stop", () => {
+    expect(faqPhase(afterStops.faq)).toBe(0);
+    expect(faqPhase(afterStops.faqEnd)).toBe(faqs.length - 1);
+    for (let i = 0; i < faqs.length; i++)
+      expect(faqPhase(faqStop(i))).toBeCloseTo(i, 6);
   });
 });
 
