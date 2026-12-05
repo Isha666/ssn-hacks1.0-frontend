@@ -444,11 +444,39 @@ export function prizeMechanism(f: Finishes) {
     3.93,
     0,
   ).rotation.x = Math.PI / 2;
+  // A matching outgoing socket on the right pedestal foot continues the conduit toward Tracks.
+  const outletSocket = mesh(
+    new T.CylinderGeometry(0.12, 0.14, 0.24, 24),
+    frame,
+    root,
+    5.06,
+    -3.72,
+    0,
+  );
+  outletSocket.rotation.z = Math.PI / 2;
+  const outletRing = mesh(
+    new T.TorusGeometry(0.12, 0.022, 8, 32),
+    amber,
+    root,
+    5.18,
+    -3.72,
+    0,
+  );
+  outletRing.rotation.y = Math.PI / 2;
   const light = new T.PointLight("#ffc94c", 3, 10, 2);
   light.position.set(0, 0.7, 2);
   root.add(light);
   const pedestalLight = new T.PointLight("#ffbb27", 1.5, 5, 2);
   pedestalLight.position.set(0, -3.5, 0.5);
   root.add(pedestalLight);
-  return { root, letters, gold, side, colliders, lids, laurel };
+  return {
+    root,
+    letters,
+    gold,
+    side,
+    colliders,
+    lids,
+    laurel,
+    outletLocal: new T.Vector3(5.18, -3.72, 0),
+  };
 }

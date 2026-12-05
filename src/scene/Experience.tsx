@@ -18,6 +18,7 @@ import { createPendulums, stepPendulums } from "../motion/pendulums";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
   chapter,
+  clamp,
   helixTravel,
   journeyWarmth,
   prizeArrival,
@@ -27,6 +28,7 @@ import {
   smooth,
   spring,
   trackProgress,
+  timelineProgress,
 } from "../motion/choreography";
 import {
   createCard,
@@ -43,8 +45,104 @@ import {
   prizeMechanism,
 } from "./FactoryParts";
 import { createTracks, updateTracks } from "./Tracks";
+import { createTimeline, updateTimeline } from "./Timeline";
+import { milestones } from "../content/event";
+
+function createBridgeConduit(
+  f: ReturnType<typeof materials>,
+  startHex: string,
+  endHex: string,
+) {
+  const root = new T.Group();
+  const curve = new T.CatmullRomCurve3([
+    new T.Vector3(0, 0, 0),
+    new T.Vector3(1, 0, 0),
+    new T.Vector3(2, 0, 0),
+    new T.Vector3(3, 0, 0),
+  ]);
+  const chromeMat = f.chrome.clone();
+  chromeMat.transparent = true;
+  const tube = new T.Mesh(
+    new T.TubeGeometry(curve, 96, 0.055, 8, false),
+    chromeMat,
+  );
+  const coreMat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: {
+      time: { value: 0 },
+      opacity: { value: 1 },
+      cStart: { value: new T.Color(startHex) },
+      cEnd: { value: new T.Color(endHex) },
+    },
+    vertexShader:
+      "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:
+      "varying vec2 vUv;uniform float time,opacity;uniform vec3 cStart,cEnd;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),8.);float pulse=0.72+0.28*sin(vUv.x*18.-time*3.2);vec3 c=mix(cStart,cEnd,smoothstep(0.1,0.9,vUv.x));gl_FragColor=vec4(c*pulse,beam*0.88*opacity);}",
+  });
+  const core = new T.Mesh(
+    new T.TubeGeometry(curve, 96, 0.062, 8, false),
+    coreMat,
+  );
+  root.add(tube, core);
+  const collarMat = new T.MeshBasicMaterial({
+    color: endHex,
+    transparent: true,
+    opacity: 0.9,
+    toneMapped: false,
+  });
+  const collars = Array.from({ length: 4 }, (_, i) => {
+    const ring = new T.Mesh(new T.TorusGeometry(0.075, 0.02, 8, 20), collarMat);
+    ring.userData.u = (i + 0.5) / 4;
+    root.add(ring);
+    return ring;
+  });
+  const setEndpoints = (
+    a: T.Vector3,
+    midA: T.Vector3,
+    midB: T.Vector3,
+    b: T.Vector3,
+  ) => {
+    if (curve.points[0].equals(a) && curve.points[3].equals(b)) return;
+    curve.points[0].copy(a);
+    curve.points[1].copy(midA);
+    curve.points[2].copy(midB);
+    curve.points[3].copy(b);
+    curve.updateArcLengths();
+    tube.geometry.dispose();
+    tube.geometry = new T.TubeGeometry(curve, 96, 0.055, 8, false);
+    core.geometry.dispose();
+    core.geometry = new T.TubeGeometry(curve, 96, 0.062, 8, false);
+    collars.forEach((ring) => {
+      const u = ring.userData.u as number;
+      ring.position.copy(curve.getPointAt(u));
+      ring.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 0, 1),
+        curve.getTangentAt(u),
+      );
+    });
+  };
+  const setReveal = (amount: number, time: number) => {
+    const clamped = T.MathUtils.clamp(amount, 0, 1);
+    root.visible = clamped > 0.002;
+    if (!root.visible) return;
+    const count = Math.floor(clamped * 96) * 48;
+    tube.geometry.setDrawRange(0, count);
+    core.geometry.setDrawRange(0, count);
+    chromeMat.opacity = smooth(0, 0.12, clamped);
+    coreMat.uniforms.opacity.value = smooth(0, 0.12, clamped);
+    coreMat.uniforms.time.value = time;
+    collars.forEach((ring) => {
+      ring.visible = clamped >= (ring.userData.u as number);
+    });
+  };
+  setReveal(0, 0);
+  return { root, curve, setEndpoints, setReveal };
+}
 export interface MotionModel {
   progress: number;
+  scrollProgress: number;
   selected: number | null;
   trackSelected: number | null;
   pointerX: number;
@@ -58,8 +156,9 @@ interface Props {
   model: MutableRefObject<MotionModel>;
   onReady: () => void;
   onFact: (index: number) => void;
+  onTrack: (index: number) => void;
 }
-function Factory({ model, onReady, onFact }: Props) {
+function Factory({ model, onReady, onFact, onTrack }: Props) {
   const { gl, scene, camera, size, invalidate, setDpr } = useThree(),
     quality = useRef({
       low:
@@ -77,6 +176,7 @@ function Factory({ model, onReady, onFact }: Props) {
     shadersReady = useRef(false),
     entrance = useRef(0),
     prizeLanded = useRef(false),
+    trackCamFocus = useRef(0),
     inspection = useRef(defaultView()),
     warm = useRef({ progress: -1, frames: 0 }),
     motion = useRef({
@@ -103,6 +203,9 @@ function Factory({ model, onReady, onFact }: Props) {
       floor = reflectiveFloor(),
       prize = prizeMechanism(f),
       tracks = createTracks(f),
+      timeline = createTimeline(f, milestones),
+      prizeToTracks = createBridgeConduit(f, "#ffc13b", "#67f5ff"),
+      tracksToTimeline = createBridgeConduit(f, "#67f5ff", "#ff648f"),
       pendulums = createPendulums(prize.colliders),
       magic = magicField(),
       coins = floatingCoins(gl.domElement.clientWidth < 650 ? 24 : 42),
@@ -133,6 +236,9 @@ function Factory({ model, onReady, onFact }: Props) {
       prize.root,
       ...cards.map((card) => card.root),
       tracks.root,
+      timeline.root,
+      prizeToTracks.root,
+      tracksToTimeline.root,
     );
     // Only the fact cards need hit testing; background particles and coins use the global cursor.
     const interactive = new Set<T.Object3D>([
@@ -237,6 +343,9 @@ function Factory({ model, onReady, onFact }: Props) {
       intake,
       outlet,
       tracks,
+      timeline,
+      prizeToTracks,
+      tracksToTimeline,
     };
   }, [gl, scene, camera]);
   useEffect(() => {
@@ -309,12 +418,50 @@ function Factory({ model, onReady, onFact }: Props) {
     const portrait = size.width / size.height < 1,
       phone = size.width < 600,
       scale = phone ? 0.48 : portrait ? 0.65 : 0.88,
-      center = portrait ? 14 : 16.8;
+      center = portrait ? 14 : 16.8,
+      timelineScale = phone ? 0.56 : portrait ? 0.72 : 0.84;
     parts.thread.setDestination(
       new T.Vector3(-4.95 * scale, 3.8 * scale, 0)
         .applyAxisAngle(new T.Vector3(0, 1, 0), -0.18)
         .add(new T.Vector3(center, -(phone ? 1.1 : 0.9), 0)),
     );
+
+    parts.prize.root.scale.setScalar(scale);
+    parts.prize.root.position.set(center, phone ? -1.1 : -0.9, 0);
+    parts.prize.root.rotation.y = -0.18;
+    parts.prize.root.updateMatrixWorld(true);
+    const prizeOut = parts.prize.root.localToWorld(
+      parts.prize.outletLocal.clone(),
+    );
+
+    parts.tracks.root.position.set(30, 0, -1.5);
+    parts.tracks.root.rotation.y = 0;
+    parts.tracks.root.updateMatrixWorld(true);
+    const tracksIn = parts.tracks.root.localToWorld(parts.tracks.inlet.clone());
+    const tracksOut = parts.tracks.root.localToWorld(
+      parts.tracks.outlet.clone(),
+    );
+
+    parts.timeline.root.position.set(54, 0, -1.5);
+    parts.timeline.machine.scale.setScalar(timelineScale);
+    parts.timeline.root.updateMatrixWorld(true);
+    const timelineIn = parts.timeline.machine.localToWorld(
+      parts.timeline.inlet.clone(),
+    );
+
+    parts.prizeToTracks.setEndpoints(
+      prizeOut,
+      prizeOut.clone().add(new T.Vector3(1.8, -0.3, 0.9)),
+      tracksIn.clone().add(new T.Vector3(-1.8, -0.4, 0.65)),
+      tracksIn,
+    );
+    parts.tracksToTimeline.setEndpoints(
+      tracksOut,
+      tracksOut.clone().add(new T.Vector3(2.8, -0.45, 0.7)),
+      timelineIn.clone().add(new T.Vector3(-3.2, -1.4, 0.45)),
+      timelineIn,
+    );
+
     invalidate();
   }, [parts, size, gl, invalidate]);
   useEffect(
@@ -324,8 +471,8 @@ function Factory({ model, onReady, onFact }: Props) {
   useEffect(() => {
     const raycaster = new T.Raycaster();
     const pointer = new T.Vector2();
-    const move = (event: PointerEvent) => {
-      if (!parts.tracks.root.visible) return;
+    const pick = (event: MouseEvent | PointerEvent) => {
+      if (!parts.tracks.root.visible) return -1;
       const rect = gl.domElement.getBoundingClientRect();
       pointer.set(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -333,13 +480,24 @@ function Factory({ model, onReady, onFact }: Props) {
       );
       raycaster.setFromCamera(pointer, camera);
       const hit = raycaster.intersectObjects(parts.tracks.panels, true)[0];
-      const index = hit
+      return hit
         ? parts.tracks.panels.findIndex(
             (panel) => panel.getObjectById(hit.object.id) !== undefined,
           )
         : -1;
+    };
+    const move = (event: PointerEvent) => {
+      const index = pick(event);
       if (index >= 0 && model.current.trackSelected !== index) {
         model.current.trackSelected = index;
+        invalidate();
+      }
+    };
+    const click = (event: MouseEvent) => {
+      const index = pick(event);
+      if (index >= 0) {
+        model.current.trackSelected = index;
+        onTrack(index);
         invalidate();
       }
     };
@@ -348,16 +506,29 @@ function Factory({ model, onReady, onFact }: Props) {
       invalidate();
     };
     gl.domElement.addEventListener("pointermove", move, { passive: true });
+    gl.domElement.addEventListener("click", click);
     gl.domElement.addEventListener("pointerleave", leave, { passive: true });
     return () => {
       gl.domElement.removeEventListener("pointermove", move);
+      gl.domElement.removeEventListener("click", click);
       gl.domElement.removeEventListener("pointerleave", leave);
     };
-  }, [parts, gl, camera, model, invalidate]);
+  }, [parts, gl, camera, model, onTrack, invalidate]);
   useEffect(() => {
     const wake = () => invalidate();
     window.addEventListener("scene-invalidate", wake);
     return () => window.removeEventListener("scene-invalidate", wake);
+  }, [invalidate]);
+  useEffect(() => {
+    const tick = () => {
+      if (!document.hidden) invalidate();
+    };
+    const interval = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [invalidate]);
   useFrame((state, rawDt) => {
     const m = model.current,
@@ -420,6 +591,7 @@ function Factory({ model, onReady, onFact }: Props) {
     motion.current.y = pointerY.position;
     motion.current.vy = pointerY.velocity;
     const trackLocal = trackProgress(p),
+      timelineLocal = timelineProgress(p),
       gather = smooth(0.09, 0.25, p),
       travel = smooth(0.84, 0.935, p),
       warmth = journeyWarmth(p),
@@ -692,14 +864,27 @@ function Factory({ model, onReady, onFact }: Props) {
       );
       card.nebula.uniforms.time.value = 0;
     });
-    prize.root.visible = travel > 0.005 && p < 1.04;
+    prize.root.visible = travel > 0.005 && p < 1.15;
     updateTracks(
       parts.tracks,
       trackLocal,
+      p,
       m.trackSelected ?? -1,
       t,
+      dt,
       m.reduced || m.paused,
     );
+    updateTimeline(
+      parts.timeline,
+      timelineLocal,
+      p,
+      t,
+      Date.now(),
+      m.reduced || m.paused,
+      phone ? 0.56 : portrait ? 0.72 : 0.84,
+    );
+    parts.prizeToTracks.setReveal(smooth(0.995, 1.115, p), t);
+    parts.tracksToTimeline.setReveal(smooth(1.5, 1.65, p), t);
     prize.root.scale.setScalar(phone ? 0.48 : portrait ? 0.65 : 0.88);
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
@@ -795,15 +980,9 @@ function Factory({ model, onReady, onFact }: Props) {
     );
     camera.position.y += ride.descent;
     aim.y += ride.descent;
-    if (trackLocal > 0) {
-      const pathT = Math.min(1, trackLocal / 0.18);
-      const pathPoint = parts.tracks.root.localToWorld(
-        parts.tracks.incoming.getPointAt(pathT),
-      );
-      const pathAhead = parts.tracks.root.localToWorld(
-        parts.tracks.incoming.getPointAt(Math.min(1, pathT + 0.1)),
-      );
-      const arrive = smooth(0.14, 0.32, trackLocal);
+
+    // Unified continuous camera path from Prizes -> Tracks -> Time Engine
+    if (p > 0.995) {
       const bay = Math.max(
         0,
         Math.min(
@@ -811,22 +990,90 @@ function Factory({ model, onReady, onFact }: Props) {
           m.trackSelected ?? Math.round(((trackLocal - 0.18) / 0.64) * 4),
         ),
       );
-      const wallAim = parts.tracks.root.localToWorld(
-        new T.Vector3(parts.tracks.panels[bay].position.x, 0.15, 0.2),
-      );
-      camera.position.set(
-        mix(pathPoint.x, parts.tracks.root.position.x, arrive),
-        mix(pathPoint.y + 4.4, 1.25, arrive),
-        mix(pathPoint.z + 14.8, 19.5, arrive),
-      );
-      aim
-        .copy(pathAhead)
-        .add(new T.Vector3(0, 2.2, 0))
-        .lerp(wallAim, arrive);
-      const detail =
-        smooth(0.18, 0.42, trackLocal) * (1 - smooth(0.79, 0.94, trackLocal));
-      camera.position.x += (bay - 2) * 1.05 * detail;
-      aim.x += (bay - 2) * 1.1 * detail;
+      trackCamFocus.current = m.reduced
+        ? bay
+        : T.MathUtils.lerp(trackCamFocus.current, bay, 1 - Math.exp(-7 * dt));
+      const focusBay = trackCamFocus.current;
+
+      // Tracks resting camera & aim: shifted left on landscape so capsules sit cleanly on the right
+      const tracksCamPos = portrait
+        ? new T.Vector3(
+            30 + (focusBay - 2) * 1.1,
+            phone ? 0.35 : 0.25,
+            phone ? (m.trackSelected !== null ? 24.5 : 27.5) : 24.5,
+          )
+        : new T.Vector3(
+            26.2 + (focusBay - 2) * 0.55,
+            0.35,
+            m.trackSelected !== null ? 18.0 : 19.6,
+          );
+      const tracksAim = portrait
+        ? new T.Vector3(30 + (focusBay - 2) * 1.1, -0.15, 0.1)
+        : new T.Vector3(26.4 + (focusBay - 2) * 0.65, 0.05, 0.1);
+
+      // Time Engine resting camera & aim: frames the full 3D containment cube + clock cleanly on the right
+      const timelineScale = phone ? 0.56 : portrait ? 0.72 : 0.84;
+      const aspect = size.width / Math.max(1, size.height);
+      const desktopTimeZ = aspect < 1.5 ? 25.8 : 23.8;
+      const timelineCamPos = portrait
+        ? new T.Vector3(
+            54 + 0.95 * timelineScale,
+            phone ? 0.45 : 0.4,
+            phone ? 28.0 : 23.8,
+          )
+        : new T.Vector3(49.0, 0.55, desktopTimeZ);
+      const timelineAim = portrait
+        ? new T.Vector3(54 + 0.95 * timelineScale, 0.0, -1.2)
+        : new T.Vector3(49.35, 0.05, -1.2);
+
+      const tPrizeToTracks = smooth(0.995, 1.115, p);
+      const tTracksToTime = smooth(1.5, 1.66, p);
+      const tTimeExit = smooth(2.02, 2.14, p);
+
+      if (tTracksToTime <= 0.001) {
+        // Prizes -> Tracks bridge transition
+        const bridgePt = parts.prizeToTracks.curve.getPointAt(tPrizeToTracks);
+        const arc = Math.sin(tPrizeToTracks * Math.PI);
+        camera.position.lerp(tracksCamPos, tPrizeToTracks);
+        camera.position.y += arc * 0.6;
+        camera.position.z += arc * 1.2;
+        aim.lerp(tracksAim, tPrizeToTracks);
+        aim.x = mix(aim.x, bridgePt.x, arc * 0.16);
+      } else if (tTimeExit <= 0.001) {
+        // Tracks -> Time Engine bridge transition
+        const bridgePt = parts.tracksToTimeline.curve.getPointAt(tTracksToTime);
+        const arc = Math.sin(tTracksToTime * Math.PI);
+        camera.position.copy(tracksCamPos).lerp(timelineCamPos, tTracksToTime);
+        camera.position.y += arc * 0.65;
+        camera.position.z += arc * 1.4;
+        aim.copy(tracksAim).lerp(timelineAim, tTracksToTime);
+        aim.x = mix(aim.x, bridgePt.x, arc * 0.14);
+      } else {
+        // Time Engine -> outgoing Registration conduit
+        const exitU = clamp((p - 2.02) / 0.12);
+        const exitPt = parts.timeline.machine.localToWorld(
+          parts.timeline.outgoing.getPointAt(exitU),
+        );
+        const exitAhead = parts.timeline.machine.localToWorld(
+          parts.timeline.outgoing.getPointAt(Math.min(1, exitU + 0.08)),
+        );
+        camera.position
+          .copy(timelineCamPos)
+          .lerp(
+            new T.Vector3(
+              exitPt.x - (portrait ? 0 : 1.5),
+              exitPt.y + 3.2,
+              exitPt.z + (portrait ? 20 : 17.5),
+            ),
+            tTimeExit,
+          );
+        aim
+          .copy(timelineAim)
+          .lerp(exitAhead.add(new T.Vector3(0, 1.0, 0)), tTimeExit);
+      }
+      if (timelineLocal > 0)
+        gl.domElement.dataset.timeFocus = timelineLocal.toFixed(3);
+      if (Math.abs(trackCamFocus.current - bay) > 0.002) settling = true;
     }
     const inspecting = applyInspection(
       camera,

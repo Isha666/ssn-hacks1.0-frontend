@@ -8,6 +8,14 @@ import {
   orbitPose,
   spring,
   stops,
+  timelineProgress,
+  timelineFocus,
+  activeMilestoneIndex,
+  timelineStop,
+  journeyProgress,
+  journeyScrollPosition,
+  countdownTo,
+  indiaClockAngles,
 } from "../../src/motion/choreography";
 describe("the continuous factory journey", () => {
   it("starts with the intro and ends at the reward, without an empty intermediate stage", () => {
@@ -94,5 +102,63 @@ describe("the continuous factory journey", () => {
     expect(twice.velocity).toBeCloseTo(once.velocity, 8);
     expect(once.position).toBeGreaterThan(0);
     expect(once.position).toBeLessThan(1);
+  });
+  it("extends scroll after Tracks while preserving every existing global stop", () => {
+    expect(journeyProgress(0)).toBe(0);
+    expect(journeyProgress(0.6)).toBeCloseTo(1.02, 12);
+    expect(journeyProgress(0.8)).toBeCloseTo(1.58, 12);
+    expect(journeyProgress(1)).toBeCloseTo(2.14, 12);
+    for (const progress of [0, 0.28, 0.62, 0.845, 0.985, 1.02, 1.58, 1.7, 2.14])
+      expect(journeyProgress(journeyScrollPosition(progress))).toBeCloseTo(
+        progress,
+        12,
+      );
+  });
+  it("maps all six timeline milestones to ordered readable stops", () => {
+    const stops = Array.from({ length: 6 }, (_, i) => timelineStop(i));
+    expect(stops[0]).toBeGreaterThan(1.58);
+    expect(stops[5]).toBeLessThan(2.14);
+    expect(stops.every((stop, i) => i === 0 || stop > stops[i - 1])).toBe(true);
+    stops.forEach((stop, i) => {
+      const local = timelineProgress(stop);
+      expect(timelineFocus(local)).toBeCloseTo(i, 8);
+      expect(activeMilestoneIndex(local)).toBe(i);
+    });
+    const forward = Array.from({ length: 101 }, (_, i) =>
+      timelineFocus(i / 100),
+    );
+    const reverse = Array.from({ length: 101 }, (_, i) =>
+      timelineFocus(1 - i / 100),
+    ).reverse();
+    reverse.forEach((focus, index) =>
+      expect(focus).toBeCloseTo(forward[index], 12),
+    );
+  });
+  it("calculates a timezone-aware countdown and clamps completed events at zero", () => {
+    const target = "2027-01-10T09:00:00+05:30",
+      now = Date.parse("2027-01-09T09:00:00+05:30");
+    expect(countdownTo(target, now)).toEqual({
+      state: "counting",
+      days: 1,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+    });
+    expect(countdownTo(target, Date.parse(target))).toEqual({
+      state: "started",
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+    });
+    expect(countdownTo(null, now).state).toBe("pending");
+    expect(countdownTo("invalid", now).state).toBe("pending");
+  });
+  it("drives the analog clock from India Standard Time independently of scroll", () => {
+    // 03:30 UTC === 09:00:00 IST (UTC+05:30)
+    const angles = indiaClockAngles(Date.UTC(2027, 0, 9, 3, 30));
+    expect(angles.hour).toBeCloseTo(Math.PI * 1.5, 10);
+    expect(angles.minute).toBeCloseTo(0, 10);
+    expect(angles.second).toBeCloseTo(0, 10);
   });
 });

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { journeyScrollPosition } from "../../src/motion/choreography";
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
   { name: "wide", width: 1920, height: 1080 },
@@ -79,13 +80,13 @@ for (const viewport of viewports)
         ) < 0.01,
     );
     await page.screenshot({ path: info.outputPath("orbit.png") });
-    await page.evaluate(() => {
+    await page.evaluate((position) => {
       const n = document.querySelector(".journey") as HTMLElement;
       scrollTo({
-        top: (n.offsetHeight - innerHeight) * 0.845,
+        top: (n.offsetHeight - innerHeight) * position,
         behavior: "instant",
       });
-    });
+    }, journeyScrollPosition(0.845));
     await expect(
       page.getByRole("heading", { name: "A national student hackathon." }),
     ).toBeVisible();
@@ -142,13 +143,13 @@ test("brochure opens on the description thread, restores focus and passes access
   page,
 }) => {
   await page.goto("/");
-  await page.evaluate(() => {
+  await page.evaluate((position) => {
     const n = document.querySelector(".journey") as HTMLElement;
     scrollTo({
-      top: (n.offsetHeight - innerHeight) * 0.845,
+      top: (n.offsetHeight - innerHeight) * position,
       behavior: "instant",
     });
-  });
+  }, journeyScrollPosition(0.845));
   await page
     .getByRole("button", { name: "View brochure", exact: true })
     .click();
@@ -321,7 +322,7 @@ test("scroll draws and retracts the conduit while only the helix dissolves", asy
         top: (element.offsetHeight - innerHeight) * value,
         behavior: "instant",
       });
-    }, progress);
+    }, journeyScrollPosition(progress));
     await page.waitForFunction(
       (value) =>
         Math.abs(
@@ -354,13 +355,13 @@ test("helix descent leads into an early coin transition and a staged prize assem
   await page.getByRole("button", { name: "Pause motion", exact: true }).click();
   const canvas = page.locator(".webgl canvas");
   const scroll = async (value: number) => {
-    await page.evaluate((p) => {
+    await page.evaluate((position) => {
       const node = document.querySelector(".journey") as HTMLElement;
       scrollTo({
-        top: (node.offsetHeight - innerHeight) * p,
+        top: (node.offsetHeight - innerHeight) * position,
         behavior: "instant",
       });
-    }, value);
+    }, journeyScrollPosition(value));
     await page.waitForFunction(
       (p) =>
         Math.abs(
@@ -442,7 +443,7 @@ test("brochure entry reuses warmed shaders without requesting the PDF", async ({
         top: (node.offsetHeight - innerHeight) * value,
         behavior: "instant",
       });
-    }, p);
+    }, journeyScrollPosition(p));
     await page.waitForFunction(
       (value) =>
         Math.abs(
@@ -466,4 +467,188 @@ test("brochure entry reuses warmed shaders without requesting the PDF", async ({
     page.getByRole("button", { name: "View brochure", exact: true }),
   ).toBeVisible();
   expect(requests).toEqual([]);
+});
+
+test("Time Engine scroll, milestones and reverse transition stay readable", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.goto("/");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+  await page.getByRole("button", { name: "Pause motion", exact: true }).click();
+  await page.getByRole("link", { name: "Tracks", exact: true }).click();
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "tracks",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Find your next frontier." }),
+  ).toBeVisible();
+  await expect(page.locator(".tracks-detail h3")).toHaveText("AI & ML");
+  await page.locator(".track-selectors button").nth(4).click();
+  await expect(page.locator(".tracks-detail h3")).toHaveText("Gaming & XR");
+  await expect(page.locator(".tracks-detail")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("tracks-gallery.png") });
+
+  await page.getByRole("link", { name: "Timeline", exact: true }).click();
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "timeline",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Make every moment count." }),
+  ).toBeVisible();
+  await expect(page.locator(".countdown-values span")).toHaveCount(4);
+  await expect(page.locator(".live-clock")).toContainText("ASIA/KOLKATA");
+  await expect(page.locator(".milestone-list button")).toHaveCount(6);
+  await expect(page.locator(".tracks-ui")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate((position) => {
+      const journey = document.querySelector(".journey") as HTMLElement;
+      scrollTo({
+        top: (journey.offsetHeight - innerHeight) * position,
+        behavior: "instant",
+      });
+    }, journeyScrollPosition(1.3));
+    await page.waitForFunction(
+      () =>
+        Math.abs(
+          Number(
+            document.querySelector(".stage")?.getAttribute("data-progress"),
+          ) - 1.3,
+        ) < 0.01,
+    );
+    const trackBoxes = await page.evaluate(() =>
+      [".tracks-heading", ".tracks-detail"].map((selector) => {
+        const rect = document.querySelector(selector)!.getBoundingClientRect();
+        return {
+          selector,
+          x: rect.x,
+          y: rect.y,
+          right: rect.right,
+          bottom: rect.bottom,
+        };
+      }),
+    );
+    for (const box of trackBoxes) {
+      expect(box.x, box.selector).toBeGreaterThanOrEqual(-1);
+      expect(box.y, box.selector).toBeGreaterThanOrEqual(-1);
+      expect(box.right, box.selector).toBeLessThanOrEqual(viewport.width + 1);
+      expect(box.bottom, box.selector).toBeLessThanOrEqual(viewport.height + 1);
+    }
+    const trackOverlaps =
+      trackBoxes[0].x < trackBoxes[1].right &&
+      trackBoxes[0].right > trackBoxes[1].x &&
+      trackBoxes[0].y < trackBoxes[1].bottom &&
+      trackBoxes[0].bottom > trackBoxes[1].y;
+    expect(
+      trackOverlaps,
+      `tracks overlap at ${viewport.width}x${viewport.height}`,
+    ).toBe(false);
+
+    await page.evaluate((position) => {
+      const journey = document.querySelector(".journey") as HTMLElement;
+      scrollTo({
+        top: (journey.offsetHeight - innerHeight) * position,
+        behavior: "instant",
+      });
+    }, journeyScrollPosition(1.7));
+    await page.waitForFunction(
+      () =>
+        Number(
+          document.querySelector(".stage")?.getAttribute("data-progress"),
+        ) > 1.69,
+    );
+    const boxes = await page.evaluate(() =>
+      [".timeline-heading", ".timeline-clock", ".timeline-detail"].map(
+        (selector) => {
+          const rect = document
+            .querySelector(selector)!
+            .getBoundingClientRect();
+          return {
+            selector,
+            x: rect.x,
+            y: rect.y,
+            right: rect.right,
+            bottom: rect.bottom,
+          };
+        },
+      ),
+    );
+    for (const box of boxes) {
+      expect(box.x, box.selector).toBeGreaterThanOrEqual(-1);
+      expect(box.y, box.selector).toBeGreaterThanOrEqual(-1);
+      expect(box.right, box.selector).toBeLessThanOrEqual(viewport.width + 1);
+      expect(box.bottom, box.selector).toBeLessThanOrEqual(viewport.height + 1);
+    }
+    for (const [a, b] of [
+      [0, 1],
+      [0, 2],
+      [1, 2],
+    ]) {
+      const left = boxes[a],
+        right = boxes[b];
+      const overlaps =
+        left.x < right.right &&
+        left.right > right.x &&
+        left.y < right.bottom &&
+        left.bottom > right.y;
+      expect(
+        overlaps,
+        `${left.selector} overlaps ${right.selector} at ${viewport.width}x${viewport.height}`,
+      ).toBe(false);
+    }
+  }
+
+  await page.locator(".milestone-list button").nth(5).click();
+  await expect(page.locator(".milestone-list button").nth(5)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect
+    .poll(async () =>
+      Number(
+        await page.locator(".webgl canvas").getAttribute("data-time-focus"),
+      ),
+    )
+    .toBeGreaterThan(0.8);
+  await page.screenshot({
+    path: info.outputPath("timeline-final-milestone.png"),
+  });
+  await page.evaluate((position) => {
+    const journey = document.querySelector(".journey") as HTMLElement;
+    scrollTo({
+      top: (journey.offsetHeight - innerHeight) * position,
+      behavior: "instant",
+    });
+  }, journeyScrollPosition(1.575));
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "tracks",
+  );
+  await expect(page.locator(".timeline-ui")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-progress",
+    "1.575",
+  );
+  expect(errors).toEqual([]);
 });

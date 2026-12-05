@@ -11,14 +11,20 @@ import type { ReactNode } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { event, facts } from "./content/event";
+import { event, facts, milestones, tracks as trackList } from "./content/event";
 import {
+  activeMilestoneIndex,
+  countdownTo,
+  journeyProgress,
+  journeyScrollPosition,
   cardPhase,
   chapter,
   stops,
   smooth,
   trackProgress,
   trackStop,
+  timelineProgress,
+  timelineStop,
 } from "./motion/choreography";
 import { defaultView } from "./scene/SceneInput";
 import type { MotionModel } from "./scene/Experience";
@@ -46,14 +52,80 @@ const Star = () => (
     <path d="m22 8 4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" />
   </svg>
 );
+
+const istFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
+function TimeEngineClock() {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const update = () => setNowMs(Date.now());
+    const interval = window.setInterval(update, 1000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  const countdown = countdownTo(event.eventStartAt, nowMs);
+  const localTime = istFormatter.format(nowMs);
+  return (
+    <section
+      className="timeline-clock"
+      aria-label="Hackathon countdown and local time"
+    >
+      <p className="eyebrow">COUNTDOWN TO 09 JAN 2027 · 00:00 IST</p>
+      {countdown.state === "pending" ? (
+        <p className="countdown-pending">Start time pending</p>
+      ) : countdown.state === "started" ? (
+        <p className="countdown-pending">The event has started</p>
+      ) : (
+        <div className="countdown-values" aria-live="off">
+          {[
+            [countdown.days, "DAYS"],
+            [countdown.hours, "HOURS"],
+            [countdown.minutes, "MINUTES"],
+            [countdown.seconds, "SECONDS"],
+          ].map(([value, label], index) => (
+            <div className="countdown-unit" key={label}>
+              {index > 0 && (
+                <i className="countdown-sep" aria-hidden="true">
+                  :
+                </i>
+              )}
+              <span>
+                <b>{String(value).padStart(2, "0")}</b>
+                <small>{label}</small>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="live-clock">
+        LOCAL TIME <time>{localTime}</time> · ASIA/KOLKATA
+      </p>
+    </section>
+  );
+}
+
 export default function App() {
   const navigationTween = useRef<gsap.core.Tween | null>(null);
+  const sectionRef = useRef("home");
+  const activeFactRef = useRef(0);
+  const activeTrackRef = useRef(0);
+  const activeMilestoneRef = useRef(2);
   const journey = useRef<HTMLElement>(null),
     stage = useRef<HTMLDivElement>(null),
     hero = useRef<HTMLElement>(null),
     about = useRef<HTMLElement>(null),
     prizes = useRef<HTMLElement>(null),
     tracks = useRef<HTMLElement>(null),
+    timeline = useRef<HTMLElement>(null),
     description = useRef<HTMLDivElement>(null),
     brochure = useRef<HTMLDivElement>(null),
     pagination = useRef<HTMLDivElement>(null),
@@ -68,12 +140,14 @@ export default function App() {
     [section, setSection] = useState("home"),
     [activeFact, setActiveFact] = useState(0),
     [activeTrack, setActiveTrack] = useState(0),
+    [activeMilestone, setActiveMilestone] = useState(2),
     [dialogType, setDialogType] = useState<"brochure" | "registration">(
       "brochure",
     ),
     [dialogOpen, setDialogOpen] = useState(false);
   const model = useRef<MotionModel>({
     progress: 0,
+    scrollProgress: 0,
     selected: null,
     trackSelected: null,
     pointerX: 0,
@@ -92,38 +166,48 @@ export default function App() {
       if (!journey.current) return;
       navigationTween.current?.kill();
       if (failed) {
-        document
-          .getElementById(
-            hash === "home"
-              ? "home"
-              : hash === "prizes"
-                ? "prize-fallback"
-                : hash === "tracks"
-                  ? "tracks"
+        const fallback = document.getElementById(
+          hash === "home"
+            ? "home"
+            : hash === "prizes"
+              ? "prize-fallback"
+              : hash === "tracks"
+                ? "tracks"
+                : hash === "timeline"
+                  ? "timeline-fallback"
                   : "facts",
-          )
-          ?.scrollIntoView({ behavior: "instant" });
+        );
+        if (fallback && hash === "timeline") {
+          fallback.inert = false;
+          fallback.setAttribute("aria-hidden", "false");
+        }
+        fallback?.scrollIntoView({ behavior: "instant" });
         return;
       }
       ScrollTrigger.refresh();
       const top = journey.current.getBoundingClientRect().top + scrollY,
         range = journey.current.offsetHeight - innerHeight;
-      const destination = top + Math.max(1, range) * (progress / 1.58);
+      const destination =
+        top + Math.max(1, range) * journeyScrollPosition(progress);
       // Navbar routes enter at the relevant threshold instead of flying through every chapter.
       const entry =
         hash === "prizes"
           ? 0.86
           : hash === "tracks"
             ? 1.01
-            : hash === "about" && progress === stops.about
-              ? 0.08
-              : progress;
+            : hash === "timeline"
+              ? 1.57
+              : hash === "about" && progress === stops.about
+                ? 0.08
+                : progress;
       if (!reduced && entry !== progress) {
         window.scrollTo({
-          top: top + Math.max(1, range) * (entry / 1.58),
+          top: top + Math.max(1, range) * journeyScrollPosition(entry),
           behavior: "instant",
         });
-        const scroll = { y: top + Math.max(1, range) * (entry / 1.58) };
+        const scroll = {
+          y: top + Math.max(1, range) * journeyScrollPosition(entry),
+        };
         navigationTween.current = gsap.to(scroll, {
           y: destination,
           duration: 1.05,
@@ -156,6 +240,13 @@ export default function App() {
   const fact = useCallback(
     (i: number) => {
       navigate(stops.date + (i * (stops.members - stops.date)) / 3, "about");
+    },
+    [navigate],
+  );
+  const selectTrack = useCallback(
+    (i: number) => {
+      model.current.trackSelected = i;
+      navigate(trackStop(i), "tracks");
     },
     [navigate],
   );
@@ -233,11 +324,12 @@ export default function App() {
         el.style.setProperty("--hero", String(c.hero));
         el.style.setProperty("--about", String(c.about));
         el.style.setProperty("--prizes", String(c.prizes));
-        el.style.setProperty("--tracks", String(trackProgress(p)));
+        el.style.setProperty("--tracks", String(c.tracks));
+        el.style.setProperty("--timeline", String(c.timeline));
         el.style.setProperty("--description", String(c.description));
         el.style.setProperty("--folio-open", String(smooth(0.8, 0.865, p)));
         el.style.setProperty("--cards", String(c.cards));
-        el.style.setProperty("--progress", String(p));
+        el.style.setProperty("--progress", String(journeyScrollPosition(p)));
         el.style.setProperty("--intro-y", `${-40 * (1 - c.hero)}px`);
         el.dataset.progress = p.toFixed(3);
         el.dataset.orbit = cardPhase(p).toFixed(3);
@@ -249,17 +341,34 @@ export default function App() {
               ? "about"
               : p < 1.02
                 ? "prizes"
-                : "tracks";
+                : p < 1.58
+                  ? "tracks"
+                  : "timeline";
         el.dataset.chapter = current;
-        setSection(current);
-        setActiveFact(Math.round(cardPhase(p)));
+        if (sectionRef.current !== current) {
+          sectionRef.current = current;
+          setSection(current);
+        }
+        const factIndex = Math.round(cardPhase(p));
+        if (activeFactRef.current !== factIndex) {
+          activeFactRef.current = factIndex;
+          setActiveFact(factIndex);
+        }
         const trackLocal = trackProgress(p);
-        setActiveTrack(
-          Math.max(
-            0,
-            Math.min(4, Math.round(((trackLocal - 0.18) / 0.64) * 4)),
-          ),
+        const trackIndex = Math.max(
+          0,
+          Math.min(4, Math.round(((trackLocal - 0.18) / 0.64) * 4)),
         );
+        if (activeTrackRef.current !== trackIndex) {
+          activeTrackRef.current = trackIndex;
+          setActiveTrack(trackIndex);
+        }
+        const timelineLocal = timelineProgress(p),
+          milestoneIndex = activeMilestoneIndex(timelineLocal);
+        if (activeMilestoneRef.current !== milestoneIndex) {
+          activeMilestoneRef.current = milestoneIndex;
+          setActiveMilestone(milestoneIndex);
+        }
         if (hero.current) {
           hero.current.inert = c.hero < 0.1;
           hero.current.setAttribute("aria-hidden", String(c.hero < 0.1));
@@ -273,16 +382,26 @@ export default function App() {
           prizes.current.setAttribute("aria-hidden", String(c.prizes < 0.3));
         }
         if (tracks.current) {
-          const visible = trackProgress(p) > 0.12;
+          const visible = c.tracks > 0.15;
           tracks.current.inert = !visible;
           tracks.current.setAttribute("aria-hidden", String(!visible));
+        }
+        if (timeline.current) {
+          const visible = c.timeline > 0.15;
+          timeline.current.inert = !visible;
+          timeline.current.setAttribute("aria-hidden", String(!visible));
         }
         wake();
       };
       gsap.to(model.current, {
-        progress: 1.58,
+        scrollProgress: 1,
         ease: "none",
-        onUpdate: sync,
+        onUpdate: () => {
+          model.current.progress = journeyProgress(
+            model.current.scrollProgress,
+          );
+          sync();
+        },
         scrollTrigger: {
           trigger: journey.current,
           start: "top top",
@@ -302,7 +421,8 @@ export default function App() {
     if (
       location.hash === "#about" ||
       location.hash === "#prizes" ||
-      location.hash === "#tracks"
+      location.hash === "#tracks" ||
+      location.hash === "#timeline"
     ) {
       const key = location.hash.slice(1),
         id = setTimeout(
@@ -311,8 +431,10 @@ export default function App() {
               key === "about"
                 ? stops.about
                 : key === "tracks"
-                  ? stops.tracks
-                  : stops.prizes,
+                  ? trackStop(0)
+                  : key === "timeline"
+                    ? timelineStop(2)
+                    : stops.prizes,
               key,
             ),
           180,
@@ -325,6 +447,7 @@ export default function App() {
     setDialogOpen(true);
     dialog.current?.showModal();
   };
+  const currentTrack = trackList[activeTrack] ?? trackList[0];
   return (
     <>
       <a
@@ -376,10 +499,20 @@ export default function App() {
             aria-current={section === "tracks" ? "location" : undefined}
             onClick={(e) => {
               e.preventDefault();
-              navigate(stops.tracks, "tracks");
+              navigate(trackStop(0), "tracks");
             }}
           >
             Tracks
+          </a>
+          <a
+            href="#timeline"
+            aria-current={section === "timeline" ? "location" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate(timelineStop(2), "timeline");
+            }}
+          >
+            Timeline
           </a>
           <button className="pill small" onClick={() => open("registration")}>
             Register
@@ -404,7 +537,12 @@ export default function App() {
             {fontsReady && !failed && (
               <SceneBoundary onError={onError}>
                 <Suspense fallback={null}>
-                  <Experience model={model} onReady={onReady} onFact={fact} />
+                  <Experience
+                    model={model}
+                    onReady={onReady}
+                    onFact={fact}
+                    onTrack={selectTrack}
+                  />
                 </Suspense>
               </SceneBoundary>
             )}
@@ -585,18 +723,9 @@ export default function App() {
               </p>
             </div>
             <div className="tracks-detail" aria-live="polite">
-              <p className="eyebrow">
-                TRACK {String(activeTrack + 1).padStart(2, "0")}
-              </p>
-              <h3>
-                Official track name
-                <br />
-                to be announced
-              </h3>
-              <p>
-                Track details are being confirmed. Select another bay to explore
-                the gallery.
-              </p>
+              <p className="eyebrow">TRACK {currentTrack.number}</p>
+              <h3>{currentTrack.name}</h3>
+              <p>{currentTrack.description}</p>
               <div
                 className="track-selectors"
                 role="group"
@@ -611,10 +740,10 @@ export default function App() {
                   (e.currentTarget.children[next] as HTMLButtonElement).focus();
                 }}
               >
-                {Array.from({ length: 5 }, (_, i) => (
+                {trackList.map((item, i) => (
                   <button
-                    key={i}
-                    aria-label={`Track ${String(i + 1).padStart(2, "0")}`}
+                    key={item.id}
+                    aria-label={`Track ${item.number}: ${item.name}`}
                     aria-pressed={activeTrack === i}
                     onPointerEnter={() => {
                       model.current.trackSelected = i;
@@ -629,10 +758,82 @@ export default function App() {
                       navigate(trackStop(i), "tracks");
                     }}
                   >
-                    {String(i + 1).padStart(2, "0")}
+                    {item.number}
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="tracks-semantic">
+              <h3>Hackathon tracks</h3>
+              <ul>
+                {trackList.map((item) => (
+                  <li key={item.id}>
+                    Track {item.number} — {item.name}: {item.description}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+          <section
+            id="timeline-fallback"
+            className="timeline-ui"
+            ref={timeline}
+            aria-labelledby="timeline-title"
+            aria-hidden="true"
+            inert
+          >
+            <div className="timeline-column">
+              <div className="timeline-heading">
+                <p className="eyebrow">TIMELINE / LIVE CLOCK</p>
+                <h2 id="timeline-title">Make every moment count.</h2>
+                <p className="timeline-subtitle">
+                  SSN Hacks 1.0 · 9–10 January 2027
+                </p>
+              </div>
+              <TimeEngineClock />
+              <div className="timeline-detail">
+                <p className="eyebrow">EVENT MILESTONES</p>
+                <div
+                  className="milestone-list"
+                  role="group"
+                  aria-label="Explore event milestones"
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                    e.preventDefault();
+                    const next =
+                      (activeMilestone + (e.key === "ArrowRight" ? 1 : 5)) %
+                      milestones.length;
+                    navigate(timelineStop(next), "timeline");
+                    (
+                      e.currentTarget.children[next] as HTMLButtonElement
+                    ).focus();
+                  }}
+                >
+                  {milestones.map((milestone, index) => (
+                    <button
+                      key={milestone.id}
+                      aria-pressed={activeMilestone === index}
+                      onClick={() => navigate(timelineStop(index), "timeline")}
+                    >
+                      <span className="milestone-dot" aria-hidden="true" />
+                      <span className="milestone-copy">
+                        <b>{milestone.label}</b>
+                        <small>{milestone.dateLabel}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="timeline-semantic">
+              <h3>Event timeline</h3>
+              <ul>
+                {milestones.map((milestone) => (
+                  <li key={milestone.id}>
+                    {milestone.label}: {milestone.dateLabel}
+                  </li>
+                ))}
+              </ul>
             </div>
           </section>
           <aside className="chapter-nav" aria-label="Journey sections">
@@ -671,10 +872,20 @@ export default function App() {
               aria-current={section === "tracks" ? "location" : undefined}
               onClick={(e) => {
                 e.preventDefault();
-                navigate(stops.tracks, "tracks");
+                navigate(trackStop(0), "tracks");
               }}
             >
               The tracks
+            </a>
+            <a
+              href="#timeline"
+              aria-current={section === "timeline" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(timelineStop(2), "timeline");
+              }}
+            >
+              The time engine
             </a>
           </aside>
           <div className="scene-controls" aria-label="3D model controls">
@@ -732,7 +943,9 @@ export default function App() {
                   ? "SCROLL AROUND THE HELIX"
                   : section === "tracks"
                     ? "EXPLORE THE TRACK GALLERY"
-                    : "KEEP BUILDING THE IMPOSSIBLE"}
+                    : section === "timeline"
+                      ? "SCROLL THROUGH MILESTONES"
+                      : "KEEP BUILDING THE IMPOSSIBLE"}
             </span>
             <button
               className="motion-toggle"

@@ -14,10 +14,81 @@ export const stops = {
   members: 0.62,
   prizes: 0.985,
   tracks: 1.02,
+  timeline: 1.58,
 } as const;
 export const trackProgress = (progress: number) =>
   clamp((progress - 1.02) / 0.56);
-export const trackStop = (index: number) => 1.02 + (0.18 + index * 0.16) * 0.56;
+export const trackStop = (index: number) =>
+  1.02 + (0.18 + Math.max(0, Math.min(4, index)) * 0.16) * 0.56;
+export const timelineProgress = (progress: number) =>
+  clamp((progress - 1.58) / 0.56);
+export const timelineFocus = (local: number) =>
+  clamp((local - 0.18) / 0.64) * 5;
+export const activeMilestoneIndex = (local: number) =>
+  Math.max(0, Math.min(5, Math.round(timelineFocus(local))));
+export const timelineStop = (index: number) =>
+  1.58 + (0.18 + Math.max(0, Math.min(5, index)) * 0.128) * 0.56;
+
+// Piecewise scroll mapping keeps Hero-Prizes intact (~456svh) while keeping Tracks and Timeline compact.
+const prizeEndScroll = 0.6;
+const tracksEndScroll = 0.8;
+
+export function journeyProgress(scrollProgress: number) {
+  const q = clamp(scrollProgress);
+  if (q <= prizeEndScroll) return (q / prizeEndScroll) * 1.02;
+  if (q <= tracksEndScroll)
+    return (
+      1.02 + ((q - prizeEndScroll) / (tracksEndScroll - prizeEndScroll)) * 0.56
+    );
+  return 1.58 + ((q - tracksEndScroll) / (1 - tracksEndScroll)) * 0.56;
+}
+export function journeyScrollPosition(progress: number) {
+  const p = clamp(progress, 0, 2.14);
+  if (p <= 1.02) return (p / 1.02) * prizeEndScroll;
+  if (p <= 1.58)
+    return (
+      prizeEndScroll + ((p - 1.02) / 0.56) * (tracksEndScroll - prizeEndScroll)
+    );
+  return tracksEndScroll + ((p - 1.58) / 0.56) * (1 - tracksEndScroll);
+}
+export function countdownTo(target: string | null, nowMs: number) {
+  if (!target)
+    return {
+      state: "pending" as const,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+    };
+  const remaining = Date.parse(target) - nowMs;
+  if (!Number.isFinite(remaining))
+    return {
+      state: "pending" as const,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+    };
+  const seconds = Math.max(0, Math.floor(remaining / 1000));
+  return {
+    state: remaining <= 0 ? ("started" as const) : ("counting" as const),
+    days: Math.floor(seconds / 86400),
+    hours: Math.floor((seconds % 86400) / 3600),
+    minutes: Math.floor((seconds % 3600) / 60),
+    seconds: seconds % 60,
+  };
+}
+export function indiaClockAngles(nowMs: number) {
+  const local = new Date(nowMs + 330 * 60_000);
+  const seconds = local.getUTCSeconds() + local.getUTCMilliseconds() / 1000;
+  const minutes = local.getUTCMinutes() + seconds / 60;
+  const hours = (local.getUTCHours() % 12) + minutes / 60;
+  return {
+    second: (seconds / 60) * Math.PI * 2,
+    minute: (minutes / 60) * Math.PI * 2,
+    hour: (hours / 12) * Math.PI * 2,
+  };
+}
 export function chapter(p: number) {
   return {
     hero: 1 - smooth(0.045, 0.17, p),
@@ -26,7 +97,9 @@ export function chapter(p: number) {
     cards: smooth(0.075, 0.22, p) * (1 - smooth(0.65, 0.76, p)),
     dissolve: smooth(0.7, 0.84, p),
     description: smooth(0.775, 0.82, p) * (1 - smooth(0.89, 0.935, p)),
-    prizes: smooth(0.94, 0.985, p),
+    prizes: smooth(0.94, 0.985, p) * (1 - smooth(1, 1.025, p)),
+    tracks: smooth(1.03, 1.105, p) * (1 - smooth(1.52, 1.59, p)),
+    timeline: smooth(1.58, 1.66, p),
   };
 }
 export function cardPhase(p: number) {
@@ -63,7 +136,8 @@ export function spring(
 
 export const pathReveal = (progress: number) => smooth(0.76, 0.925, progress);
 
-export const journeyWarmth = (p: number) => smooth(0.77, 0.955, p);
+export const journeyWarmth = (p: number) =>
+  smooth(0.77, 0.955, p) * (1 - smooth(1, 1.03, p));
 export function helixTravel(p: number) {
   const phase = cardPhase(p);
   return {
