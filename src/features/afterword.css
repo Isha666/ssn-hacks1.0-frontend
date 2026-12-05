@@ -1,4 +1,4 @@
-/* Submission · FAQ · Contact — one pinned stage continuing the journey above. */
+/* Submission · FAQ · Contact overlays: they sit on the journey stage after the prize. */
 
 .visually-hidden {
   position: absolute !important;
@@ -23,10 +23,10 @@
   --ink: #f4f0ff;
   --muted: #b7b3cf;
   --line: #d9ccff26;
-  position: relative;
-  z-index: 1;
-  height: 700svh;
-  background: #07070f;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
   color: var(--ink);
 }
 .afterword .eyebrow {
@@ -50,120 +50,6 @@
 .signal-ui {
   --accent: #5cb2ff;
   --accent-2: #7ef0ff;
-}
-
-/* ---------- Pinned stage ---------- */
-.workshop-stage {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-  overflow: hidden;
-  isolation: isolate;
-  --submit: 1;
-  --faq: 0;
-  --contact: 0;
-  --progress: 0;
-}
-.workshop-canvas {
-  position: absolute;
-  inset: 0;
-  z-index: -3;
-  opacity: 0;
-  transition: opacity 1.2s ease;
-}
-.afterword[data-ready="true"] .workshop-canvas {
-  opacity: 1;
-}
-.workshop-canvas canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-}
-.workshop-fallback {
-  position: absolute;
-  inset: 0;
-  z-index: -4;
-  background:
-    radial-gradient(60% 50% at 70% 55%, #3cf7c81c, transparent 70%),
-    radial-gradient(50% 40% at 15% 85%, #2a7dff1c, transparent 70%), #07070f;
-}
-/* Only a light wash behind whichever side carries copy, so the scene stays visible. */
-.workshop-vignette {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background: linear-gradient(180deg, #07070f99 0%, transparent 16%);
-}
-.workshop-vignette:before,
-.workshop-vignette:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-.workshop-vignette:before {
-  background: linear-gradient(
-    90deg,
-    #07070fa6 0%,
-    #07070f40 30%,
-    transparent 48%
-  );
-  opacity: calc(var(--submit) + var(--contact));
-}
-.workshop-vignette:after {
-  background: linear-gradient(
-    270deg,
-    #07070fa6 0%,
-    #07070f40 30%,
-    transparent 48%
-  );
-  opacity: var(--faq);
-}
-.afterword .scene-grain {
-  position: absolute;
-  inset: 0;
-  z-index: 7;
-  opacity: 0.03;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* The seam welds the warm prize chamber onto the shaft as the stage slides in. */
-.seam {
-  position: absolute;
-  z-index: 9;
-  left: 0;
-  right: 0;
-  top: -40svh;
-  height: 40svh;
-  pointer-events: none;
-  background: linear-gradient(#1c100800 0%, #140c0bb3 45%, #07070f 100%);
-}
-.seam i {
-  /* A conduit dropping from the prize pedestal into the forge's portal. */
-  position: absolute;
-  left: 71%;
-  top: 35%;
-  width: 2px;
-  height: calc(65% + var(--enter, 0) * 30svh);
-  opacity: calc((1 - var(--enter, 0)) * 2.5);
-  background: linear-gradient(#ffb45c, #3cf7c8 70%, #fff);
-  box-shadow:
-    0 0 18px #3cf7c8,
-    0 0 50px #3cf7c855;
-}
-.seam i:after {
-  content: "";
-  position: absolute;
-  bottom: -6px;
-  left: -5px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow:
-    0 0 14px #fff,
-    0 0 40px #3cf7c8;
 }
 
 /* ---------- Overlays ---------- */
@@ -1691,18 +1577,6 @@
 
 /* ---------- Small screens: scene above, copy below ---------- */
 @media (max-width: 900px) {
-  .workshop-vignette:before,
-  .workshop-vignette:after {
-    background: linear-gradient(
-      0deg,
-      #07070fe6 0%,
-      #07070fa0 38%,
-      transparent 60%
-    );
-  }
-  .workshop-vignette:after {
-    opacity: var(--faq);
-  }
   .uplink-col {
     left: 5%;
     right: 5%;
@@ -1786,23 +1660,16 @@
 }
 
 /* ---------- Without WebGL: a calm, static page ---------- */
-.afterword.no-webgl {
-  height: auto;
-}
-.no-webgl .workshop-stage {
+.no-webgl .afterword {
   position: relative;
-  height: auto;
-  overflow: visible;
+  inset: auto;
   display: grid;
   gap: 90px;
-  padding: 120px 6% 120px;
+  padding: 60px 6% 120px;
+  pointer-events: auto;
 }
-.no-webgl .workshop-canvas,
-.no-webgl .workshop-footer,
-.no-webgl .progress-rail,
 .no-webgl .oracle-reading,
-.no-webgl .oracle-nav,
-.no-webgl .seam {
+.no-webgl .oracle-nav {
   display: none;
 }
 .no-webgl .ui,
@@ -1877,4 +1744,20 @@
   border-radius: 20px;
   background: #07070fb3;
   backdrop-filter: blur(6px);
+}
+
+/* Clear the journey's 3D controls (bottom right) and chapter list (bottom left). */
+@media (min-width: 901px) {
+  .uplink-hud {
+    bottom: 160px;
+  }
+}
+.chapter-nav {
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
+}
+.stage:is([data-chapter="submit"], [data-chapter="contact"]) .chapter-nav {
+  opacity: 0;
+  visibility: hidden;
 }

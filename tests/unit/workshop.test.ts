@@ -30,39 +30,41 @@ const complete = (): SubmissionDraft => ({
   rules: true,
 });
 
-describe("the shaft descent", () => {
-  it("holds each station at its stop and descends monotonically", () => {
-    expect(afterChapter(afterStops.submit).station).toBe(0);
-    expect(afterChapter(afterStops.faq).station).toBe(1);
-    expect(afterChapter(afterStops.contact).station).toBe(2);
+describe("the continuation after the prize", () => {
+  it("starts on the prize framing and rides the conduit forward only", () => {
+    expect(afterChapter(0)).toMatchObject({ travel: 0, leave: 0 });
+    expect(afterChapter(afterStops.submit).travel).toBe(1);
+    expect(afterChapter(afterStops.faq).travel).toBe(2);
+    expect(afterChapter(afterStops.contact).travel).toBe(3);
     let previous = 0;
-    for (let p = 0; p <= 1; p += 0.005) {
-      const c = afterChapter(p);
-      expect(c.station).toBeGreaterThanOrEqual(previous);
-      previous = c.station;
-      // Some chapter is always readable or arriving; no blank stretch.
-      expect(
-        c.submit + c.faq + c.contact + Math.min(1, c.station % 1 ? 1 : 0),
-      ).toBeGreaterThan(0);
+    for (let a = 0; a <= 1; a += 0.005) {
+      const c = afterChapter(a);
+      expect(c.travel).toBeGreaterThanOrEqual(previous);
+      previous = c.travel;
     }
   });
   it("shows exactly one chapter at each stop", () => {
-    const at = (p: number) => afterChapter(p);
-    expect(at(afterStops.submit)).toMatchObject({
+    expect(afterChapter(afterStops.submit)).toMatchObject({
       submit: 1,
       faq: 0,
       contact: 0,
     });
-    expect(at(afterStops.faq + 0.1)).toMatchObject({
+    expect(afterChapter(afterStops.faq + 0.1)).toMatchObject({
       submit: 0,
       faq: 1,
       contact: 0,
     });
-    expect(at(afterStops.contact)).toMatchObject({
+    expect(afterChapter(afterStops.contact)).toMatchObject({
       submit: 0,
       faq: 0,
       contact: 1,
     });
+  });
+  it("keeps copy hidden while the camera is between stations", () => {
+    for (const a of [0.05, 0.36, 0.75]) {
+      const c = afterChapter(a);
+      expect(c.submit + c.faq + c.contact).toBeLessThan(0.05);
+    }
   });
   it("scrubs through every question and lands each on its stop", () => {
     expect(faqPhase(afterStops.faq)).toBe(0);

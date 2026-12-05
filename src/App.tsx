@@ -14,8 +14,19 @@ import { useGSAP } from "@gsap/react";
 import { event, facts } from "./content/event";
 import { cardPhase, chapter, stops, smooth } from "./motion/choreography";
 import { defaultView } from "./scene/SceneInput";
-import Afterword from "./features/Afterword";
+import Submission from "./features/Submission";
+import Faq from "./features/Faq";
+import Contact from "./features/Contact";
 import "./features/afterword.css";
+import { faqs } from "./content/sections";
+import {
+  afterChapter,
+  afterStops,
+  createWorkshopModel,
+  faqPhase,
+  faqStop,
+} from "./motion/workshop";
+import type { Touch } from "./motion/workshop";
 import type { MotionModel } from "./scene/Experience";
 const Experience = lazy(() => import("./scene/Experience"));
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -45,6 +56,8 @@ export default function App() {
   const navigationTween = useRef<gsap.core.Tween | null>(null);
   const journey = useRef<HTMLElement>(null),
     stage = useRef<HTMLDivElement>(null),
+    split = useRef<HTMLDivElement>(null),
+    overlays = useRef<(HTMLElement | null)[]>([]),
     hero = useRef<HTMLElement>(null),
     about = useRef<HTMLElement>(null),
     prizes = useRef<HTMLElement>(null),
@@ -65,9 +78,11 @@ export default function App() {
       "brochure",
     ),
     [dialogOpen, setDialogOpen] = useState(false),
-    [late, setLate] = useState<string | null>(null);
+    [question, setQuestion] = useState(0);
   const model = useRef<MotionModel>({
     progress: 0,
+    after: 0,
+    work: createWorkshopModel(reduced),
     selected: null,
     pointerX: 0,
     pointerY: 0,
@@ -80,6 +95,20 @@ export default function App() {
     () => window.dispatchEvent(new Event("scene-invalidate")),
     [],
   );
+  const touch = useCallback<Touch>(
+    (patch) => {
+      Object.assign(model.current.work, patch);
+      wake();
+    },
+    [wake],
+  );
+  // The prize journey keeps its original scroll range; the continuation follows it.
+  const ranges = () => {
+    const top = journey.current!.getBoundingClientRect().top + scrollY,
+      first = Math.max(1, split.current?.offsetTop ?? 1),
+      second = Math.max(1, journey.current!.offsetHeight - innerHeight - first);
+    return { top, first, second };
+  };
   const navigate = useCallback(
     (progress: number, hash: string) => {
       if (!journey.current) return;
@@ -97,8 +126,7 @@ export default function App() {
         return;
       }
       ScrollTrigger.refresh();
-      const top = journey.current.getBoundingClientRect().top + scrollY,
-        range = journey.current.offsetHeight - innerHeight;
+      const { top, first: range } = ranges();
       const destination = top + Math.max(1, range) * progress;
       // Navbar routes enter at the relevant threshold instead of flying through every chapter.
       const entry =
@@ -139,6 +167,27 @@ export default function App() {
       window.removeEventListener("touchstart", cancel);
     };
   }, []);
+  const navigateAfter = useCallback(
+    (after: number, hash: string) => {
+      if (!journey.current) return;
+      navigationTween.current?.kill();
+      if (failed) {
+        const panel = { submit: ".uplink-ui", faq: ".oracle-ui" }[hash];
+        document
+          .querySelector(panel ?? ".signal-ui")
+          ?.scrollIntoView({ behavior: "instant" });
+        return;
+      }
+      ScrollTrigger.refresh();
+      const { top, first, second } = ranges();
+      window.scrollTo({
+        top: top + first + second * after,
+        behavior: reduced ? "instant" : "smooth",
+      });
+      history.replaceState(null, "", "#" + hash);
+    },
+    [failed, reduced],
+  );
   const fact = useCallback(
     (i: number) => {
       navigate(stops.date + (i * (stops.members - stops.date)) / 3, "about");
@@ -218,16 +267,41 @@ export default function App() {
         if (pagination.current) pagination.current.inert = c.cards < 0.3;
         el.style.setProperty("--hero", String(c.hero));
         el.style.setProperty("--about", String(c.about));
-        el.style.setProperty("--prizes", String(c.prizes));
+        const after = afterChapter(model.current.after);
+        el.style.setProperty("--prizes", String(c.prizes * (1 - after.leave)));
+        el.style.setProperty("--submit", after.submit.toFixed(3));
+        el.style.setProperty("--faq", after.faq.toFixed(3));
+        el.style.setProperty("--contact", after.contact.toFixed(3));
+        [after.submit, after.faq, after.contact].forEach((amount, i) => {
+          const node = overlays.current[i];
+          if (!node || failed) return;
+          node.inert = amount < 0.3;
+          node.setAttribute("aria-hidden", String(amount < 0.3));
+        });
+        setQuestion(Math.round(faqPhase(model.current.after)));
         el.style.setProperty("--description", String(c.description));
         el.style.setProperty("--folio-open", String(smooth(0.8, 0.865, p)));
         el.style.setProperty("--cards", String(c.cards));
-        el.style.setProperty("--progress", String(p));
+        el.style.setProperty(
+          "--progress",
+          String(p * 0.45 + model.current.after * 0.55),
+        );
         el.style.setProperty("--intro-y", `${-40 * (1 - c.hero)}px`);
         el.dataset.progress = p.toFixed(3);
         el.dataset.orbit = cardPhase(p).toFixed(3);
         el.dataset.dissolve = c.dissolve.toFixed(3);
-        const current = p < 0.17 ? "home" : p < 0.94 ? "about" : "prizes";
+        const current =
+          after.travel > 2.5
+            ? "contact"
+            : after.travel > 1.5
+              ? "faq"
+              : after.travel > 0.5
+                ? "submit"
+                : p < 0.17
+                  ? "home"
+                  : p < 0.94
+                    ? "about"
+                    : "prizes";
         el.dataset.chapter = current;
         setSection(current);
         setActiveFact(Math.round(cardPhase(p)));
@@ -240,8 +314,9 @@ export default function App() {
           about.current.setAttribute("aria-hidden", String(c.about < 0.3));
         }
         if (prizes.current) {
-          prizes.current.inert = c.prizes < 0.3;
-          prizes.current.setAttribute("aria-hidden", String(c.prizes < 0.3));
+          const shown = c.prizes * (1 - after.leave);
+          prizes.current.inert = shown < 0.3;
+          prizes.current.setAttribute("aria-hidden", String(shown < 0.3));
         }
         wake();
       };
@@ -252,7 +327,8 @@ export default function App() {
         scrollTrigger: {
           trigger: journey.current,
           start: "top top",
-          end: "bottom bottom",
+          endTrigger: split.current,
+          end: "top top",
           scrub: reduced ? true : 0.3,
           invalidateOnRefresh: true,
           onUpdate: () => {
@@ -260,10 +336,40 @@ export default function App() {
           },
         },
       });
+      gsap.to(model.current, {
+        after: 1,
+        ease: "none",
+        onUpdate: sync,
+        scrollTrigger: {
+          trigger: split.current,
+          start: "top top",
+          endTrigger: journey.current,
+          end: "bottom bottom",
+          scrub: reduced ? true : 0.3,
+          invalidateOnRefresh: true,
+        },
+      });
       sync();
     },
     { scope: journey, dependencies: [reduced, failed], revertOnUpdate: true },
   );
+  useEffect(() => {
+    model.current.work.reduced = reduced;
+  }, [reduced]);
+  useEffect(() => {
+    const stop = {
+      submit: afterStops.submit,
+      faq: afterStops.faq,
+      contact: afterStops.contact,
+    }[location.hash.slice(1)];
+    if (stop !== undefined) {
+      const id = setTimeout(
+        () => navigateAfter(stop, location.hash.slice(1)),
+        180,
+      );
+      return () => clearTimeout(id);
+    }
+  }, [navigateAfter]);
   useEffect(() => {
     if (location.hash === "#about" || location.hash === "#prizes") {
       const key = location.hash.slice(1),
@@ -274,9 +380,7 @@ export default function App() {
       return () => clearTimeout(id);
     }
   }, [navigate]);
-  const onLate = useCallback((chapter: string | null) => setLate(chapter), []);
-  const current = (name: string) =>
-    (late ? late === name : section === name) ? "location" : undefined;
+  const current = (name: string) => (section === name ? "location" : undefined);
   const open = (type: "brochure" | "registration") => {
     setDialogType(type);
     setDialogOpen(true);
@@ -332,16 +436,32 @@ export default function App() {
             className="nav-extra"
             href="#submit"
             aria-current={current("submit")}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateAfter(afterStops.submit, "submit");
+            }}
           >
             Submit
           </a>
-          <a className="nav-extra" href="#faq" aria-current={current("faq")}>
+          <a
+            className="nav-extra"
+            href="#faq"
+            aria-current={current("faq")}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateAfter(afterStops.faq, "faq");
+            }}
+          >
             FAQ
           </a>
           <a
             className="nav-extra"
             href="#contact"
             aria-current={current("contact")}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateAfter(afterStops.contact, "contact");
+            }}
           >
             Contact
           </a>
@@ -357,6 +477,10 @@ export default function App() {
       >
         <div id="about" className="scroll-anchor about-anchor" />
         <div id="prizes" className="scroll-anchor prize-anchor" />
+        <div className="journey-split" ref={split} aria-hidden="true" />
+        <div id="submit" className="scroll-anchor submit-anchor" />
+        <div id="faq" className="scroll-anchor faq-anchor" />
+        <div id="contact" className="scroll-anchor contact-anchor" />
         <div
           className="stage"
           ref={stage}
@@ -530,6 +654,34 @@ export default function App() {
               ₹70,000
             </div>
           </section>
+          <div className="afterword">
+            <Submission
+              ref={(el) => {
+                overlays.current[0] = el;
+              }}
+              touch={touch}
+              reduced={reduced}
+            />
+            <Faq
+              ref={(el) => {
+                overlays.current[1] = el;
+              }}
+              active={question}
+              onSelect={(i) =>
+                navigateAfter(
+                  faqStop(Math.max(0, Math.min(faqs.length - 1, i))),
+                  "faq",
+                )
+              }
+            />
+            <Contact
+              ref={(el) => {
+                overlays.current[2] = el;
+              }}
+              touch={touch}
+              onBrochure={() => open("brochure")}
+            />
+          </div>
           <aside className="chapter-nav" aria-label="Journey sections">
             <a
               href="#home"
@@ -560,6 +712,36 @@ export default function App() {
               }}
             >
               The reward
+            </a>
+            <a
+              href="#submit"
+              aria-current={current("submit")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.submit, "submit");
+              }}
+            >
+              The uplink
+            </a>
+            <a
+              href="#faq"
+              aria-current={current("faq")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.faq, "faq");
+              }}
+            >
+              The answers
+            </a>
+            <a
+              href="#contact"
+              aria-current={current("contact")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.contact, "contact");
+              }}
+            >
+              The signal
             </a>
           </aside>
           <div className="scene-controls" aria-label="3D model controls">
@@ -611,11 +793,16 @@ export default function App() {
           </div>
           <div className="stage-footer">
             <span className="scroll-note">
-              {section === "home"
-                ? "SCROLL TO UNFOLD"
-                : section === "about"
-                  ? "SCROLL AROUND THE HELIX"
-                  : "KEEP BUILDING THE IMPOSSIBLE"}
+              {
+                {
+                  home: "SCROLL TO UNFOLD",
+                  about: "SCROLL AROUND THE HELIX",
+                  prizes: "FOLLOW THE CONDUIT",
+                  submit: "FOLLOW THE CONDUIT",
+                  faq: "SCROLL TO TURN THE ORACLE",
+                  contact: "SSN HACKS 1.0 · ORGANISED BY THE SSN CODING CLUB",
+                }[section]
+              }
             </span>
             <button
               className="motion-toggle"
@@ -633,13 +820,6 @@ export default function App() {
           </div>
         </div>
       </main>
-      <Afterword
-        paused={paused}
-        reduced={reduced}
-        onBrochure={() => open("brochure")}
-        onPause={() => setPaused((value) => !value)}
-        onChapter={onLate}
-      />
       <dialog
         ref={dialog}
         className="information-dialog"

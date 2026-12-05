@@ -4,19 +4,10 @@ import type { Finishes } from "./builders";
 import { mesh, random } from "./builders";
 import { noiseGLSL } from "./FactoryParts";
 
-/** World y of each station deck: Submission forge, FAQ oracle, Contact signal. */
-export const STATIONS = [0, -18, -36] as const;
 export const FLOOR_Y = -3.6;
-
-export const accents = [
-  { a: new T.Color("#38f5c8"), b: new T.Color("#2a7dff") },
-  { a: new T.Color("#b37bff"), b: new T.Color("#ff5fd2") },
-  { a: new T.Color("#4aa8ff"), b: new T.Color("#7ef0ff") },
-];
 
 const worldVertex = `varying vec3 vN;varying vec3 vV;varying vec3 vP;varying vec2 vUv;
 void main(){vec4 w=modelMatrix*vec4(position,1.);vP=position;vUv=uv;vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`;
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const uvVertex =
   "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 
@@ -103,225 +94,6 @@ function textTexture(
 }
 
 /** Full-screen nebula backdrop whose palette follows the active station. */
-export function backdrop() {
-  const material = new T.ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    uniforms: {
-      time: { value: 0 },
-      aspect: { value: 1 },
-      colorA: { value: accents[0].a.clone() },
-      colorB: { value: accents[0].b.clone() },
-      flash: { value: 0 },
-    },
-    vertexShader:
-      "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}",
-    fragmentShader: `varying vec2 vUv;uniform float time,aspect,flash;uniform vec3 colorA,colorB;${noiseGLSL}
-void main(){vec2 p=vUv;vec2 q=p*vec2(aspect,1.);float n=fbm(vec3(q*2.6,time*.02));float m=fbm(vec3(q*5.+n,time*.03+4.));
-vec3 c=vec3(.016,.016,.035);
-float g=exp(-length((p-vec2(.78,.62))*vec2(1.6,1.3))*2.6);
-float h=exp(-length((p-vec2(.12,.18))*vec2(1.4,2.))*3.);
-c+=colorA*.16*g*(.45+n)+colorB*.12*h*(.4+n);
-c+=mix(colorA,colorB,m)*pow(max(0.,m-.42),2.)*.5;
-c+=colorA*flash*.18*exp(-length(p-vec2(.7,.55))*2.);
-float v=smoothstep(1.25,.3,length((p-.5)*vec2(1.,1.25)));c*=.55+.45*v;
-gl_FragColor=vec4(c,1.);}`,
-  });
-  const root = new T.Mesh(new T.PlaneGeometry(2, 2), material);
-  root.frustumCulled = false;
-  root.renderOrder = -100;
-  return { root, material };
-}
-
-/**
- * Floating decks stacked down a vertical shaft, one per station, with suspension
- * rails behind them so the descent reads as continuous depth.
- */
-export function shaftDecks(f: Finishes) {
-  const root = new T.Group();
-  const deckMat = new T.MeshPhysicalMaterial({
-    color: "#15142a",
-    metalness: 0.9,
-    roughness: 0.22,
-    clearcoat: 1,
-    clearcoatRoughness: 0.15,
-  });
-  const pools = STATIONS.map((y, i) => {
-    const level = y + FLOOR_Y;
-    mesh(
-      new T.CylinderGeometry(6.4, 6.1, 0.22, 96),
-      deckMat,
-      root,
-      0,
-      level - 0.12,
-      0,
-    );
-    const rim = mesh(
-      new T.TorusGeometry(6.42, 0.07, 12, 160),
-      f.chrome,
-      root,
-      0,
-      level - 0.02,
-      0,
-    );
-    rim.rotation.x = Math.PI / 2;
-    const glowRim = mesh(
-      new T.TorusGeometry(6.2, 0.025, 8, 160),
-      new T.MeshBasicMaterial({
-        color: accents[i].a.clone().multiplyScalar(1.3),
-        toneMapped: false,
-      }),
-      root,
-      0,
-      level - 0.24,
-      0,
-    );
-    glowRim.rotation.x = Math.PI / 2;
-    // Inverted chandelier cone beneath each deck.
-    mesh(
-      new T.ConeGeometry(1.6, 2.4, 48, 1, true),
-      f.dark,
-      root,
-      0,
-      level - 1.45,
-      0,
-    ).rotation.x = Math.PI;
-    mesh(new T.SphereGeometry(0.22, 20, 20), f.chrome, root, 0, level - 2.7, 0);
-    // Each station sits in a soft pool of its own accent light, with a fine grid.
-    const material = new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      uniforms: {
-        time: { value: 0 },
-        color: { value: accents[i].a.clone() },
-        power: { value: 1 },
-      },
-      vertexShader: uvVertex,
-      fragmentShader: `varying vec2 vUv;uniform float time,power;uniform vec3 color;${noiseGLSL}
-void main(){vec2 p=(vUv-.5)*2.;float r=length(p);if(r>1.)discard;
-float pool=exp(-r*3.2)*.55;
-float rings=smoothstep(.012,0.,abs(fract(r*7.-time*.12)-.5)-.47)*exp(-r*2.2)*.35;
-vec2 g=abs(fract(p*9.)-.5);float grid=smoothstep(.03,0.,min(g.x,g.y))*exp(-r*2.8)*.18;
-float edge=smoothstep(.9,.985,r)*smoothstep(1.,.985,r)*.6;
-float n=fbm(vec3(p*5.,time*.05));
-gl_FragColor=vec4(color*(pool*(.6+n)+rings+grid+edge)*power,1.);}`,
-    });
-    const plane = mesh(
-      new T.CircleGeometry(6.3, 96),
-      material,
-      root,
-      0,
-      level + 0.005,
-      0,
-    );
-    plane.rotation.x = -Math.PI / 2;
-    return material;
-  });
-  // Suspension rails run the full height of the shaft behind the decks.
-  const top = 18,
-    bottom = STATIONS[2] + FLOOR_Y - 6,
-    rails = [-2.1, -1.57, -1.04].map((a) => {
-      const x = Math.cos(a) * 7.6,
-        z = Math.sin(a) * 7.6;
-      mesh(
-        new T.CylinderGeometry(0.06, 0.06, top - bottom, 10),
-        f.chrome,
-        root,
-        x,
-        (top + bottom) / 2,
-        z,
-      );
-      return [x, z];
-    });
-  const collars = new T.InstancedMesh(
-    new T.TorusGeometry(0.16, 0.04, 8, 20),
-    f.chrome,
-    rails.length * 24,
-  );
-  const m = new T.Matrix4();
-  let k = 0;
-  for (const [x, z] of rails)
-    for (let j = 0; j < 24; j++) {
-      m.makeRotationX(Math.PI / 2).setPosition(
-        x,
-        bottom + ((top - bottom) * (j + 0.5)) / 24,
-        z,
-      );
-      collars.setMatrixAt(k++, m);
-    }
-  root.add(collars);
-  return { root, pools };
-}
-
-/** One continuous energy cable spiralling down the shaft through all three stations. */
-export function workshopCable(f: Finishes) {
-  const points: T.Vector3[] = [];
-  // Enters from the prize chamber above, then makes one full turn per station drop,
-  // tucking against the back of each pedestal as it passes.
-  const levels = [22, ...STATIONS.map((y) => y + FLOOR_Y + 0.28)];
-  for (let seg = 0; seg < levels.length - 1; seg++) {
-    const a = levels[seg],
-      b = levels[seg + 1];
-    for (let j = seg ? 1 : 0; j <= 24; j++) {
-      const u = j / 24,
-        angle = -Math.PI / 2 + u * Math.PI * 2,
-        radius =
-          seg === 0 ? mix(7.5, 2.6, u) : 2.6 + Math.sin(u * Math.PI) * 4.2,
-        y = mix(a, b, seg === 0 ? u : u * u * (3 - 2 * u));
-      points.push(
-        new T.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius),
-      );
-    }
-  }
-  const curve = new T.CatmullRomCurve3(points, false, "centripetal", 0.5);
-  const material = new T.ShaderMaterial({
-    toneMapped: false,
-    uniforms: {
-      time: { value: 0 },
-      reveal: { value: 0 },
-      colorA: { value: new T.Color("#3cf7c8") },
-      colorB: { value: new T.Color("#b77bff") },
-      colorC: { value: new T.Color("#4aa8ff") },
-      surge: { value: 0 },
-    },
-    vertexShader: uvVertex,
-    fragmentShader: `varying vec2 vUv;uniform float time,reveal,surge;uniform vec3 colorA,colorB,colorC;
-void main(){if(vUv.x>reveal)discard;
-float pulse=pow(fract(vUv.x*48.-time*.55),10.)+pow(fract(vUv.x*14.+time*.18),16.)*.6;
-vec3 c=vUv.x<.5?mix(colorA,colorB,vUv.x*2.):mix(colorB,colorC,vUv.x*2.-1.);
-float tip=smoothstep(reveal-.02,reveal,vUv.x)*2.;
-gl_FragColor=vec4(c*(.42+pulse*(1.6+surge*3.)+tip),1.);}`,
-  });
-  const root = new T.Group();
-  mesh(new T.TubeGeometry(curve, 900, 0.05, 8, false), material, root);
-  // A chrome sleeve wraps the glowing core in short collared segments.
-  const sleeve = new T.TubeGeometry(curve, 900, 0.09, 10, false);
-  const sleeveMat = f.chrome.clone();
-  sleeveMat.transparent = true;
-  sleeveMat.opacity = 0.42;
-  sleeveMat.depthWrite = false;
-  mesh(sleeve, sleeveMat, root);
-  const collars = new T.InstancedMesh(
-    new T.TorusGeometry(0.11, 0.028, 8, 20),
-    f.chrome,
-    96,
-  );
-  const m = new T.Matrix4(),
-    q = new T.Quaternion(),
-    z = new T.Vector3(0, 0, 1);
-  for (let i = 0; i < 96; i++) {
-    const t = (i + 0.5) / 96,
-      p = curve.getPointAt(t),
-      d = curve.getTangentAt(t);
-    q.setFromUnitVectors(z, d);
-    m.compose(p, q, new T.Vector3(1, 1, 1));
-    collars.setMatrixAt(i, m);
-  }
-  root.add(collars);
-  return { root, material, curve };
-}
-
 export function rimRing(
   radius: number,
   y: number,
@@ -366,7 +138,6 @@ export function pedestal(f: Finishes, color: string, scale = 1) {
 
 export function forge(f: Finishes, glow: T.Texture) {
   const root = new T.Group();
-  root.position.y = STATIONS[0];
   const teal = "#3cf7c8";
   root.add(pedestal(f, teal));
   const ticks = new T.InstancedMesh(
@@ -646,7 +417,6 @@ gl_FragColor=vec4(color*(.25+streak)*edge*power,1.);}`,
 
 export function oracle(f: Finishes, glow: T.Texture, count: number) {
   const root = new T.Group();
-  root.position.y = STATIONS[1];
   const violet = "#b37bff";
   root.add(pedestal(f, violet, 0.9));
   // Suspension stem descending from above, like the hero chandelier.
@@ -877,7 +647,6 @@ class Lemniscate extends T.Curve<T.Vector3> {
 
 export function signalLoop(f: Finishes, glow: T.Texture) {
   const root = new T.Group();
-  root.position.y = STATIONS[2];
   const blue = "#4aa8ff";
   root.add(pedestal(f, blue, 0.95));
   mesh(
@@ -969,45 +738,4 @@ gl_FragColor=vec4(color*ring*lobe*fade*(.7+surge*2.),1.);}`,
     satellites,
     light,
   };
-}
-
-const MOTE_BASE = STATIONS[2] + FLOOR_Y - 4,
-  MOTE_HEIGHT = 30 - MOTE_BASE;
-/** Ambient motes rising through the whole shaft. */
-export function motes(count: number) {
-  const rand = random(77);
-  const positions = new Float32Array(count * 3),
-    seeds = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    positions[i * 3] = -14 + rand() * 28;
-    positions[i * 3 + 1] = MOTE_BASE + rand() * MOTE_HEIGHT;
-    positions[i * 3 + 2] = -10 + rand() * 14;
-    seeds[i] = rand();
-  }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
-  geometry.setAttribute("seed", new T.BufferAttribute(seeds, 1));
-  const material = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    toneMapped: false,
-    uniforms: {
-      time: { value: 0 },
-      pixel: { value: 1 },
-      colorA: { value: accents[0].a.clone() },
-      colorB: { value: accents[0].b.clone() },
-    },
-    vertexShader: `attribute float seed;uniform float time,pixel;varying float vSeed;varying float vFade;
-void main(){vec3 p=position;float h=${MOTE_HEIGHT.toFixed(2)};p.y=(${MOTE_BASE.toFixed(2)})+mod(p.y-(${MOTE_BASE.toFixed(2)})+time*(.12+seed*.25),h);
-p.x+=sin(time*.3+seed*40.)*.35;p.z+=cos(time*.25+seed*30.)*.35;vSeed=seed;
-vFade=smoothstep(0.,1.5,p.y-(${MOTE_BASE.toFixed(2)}))*smoothstep(h,h-3.,p.y-(${MOTE_BASE.toFixed(2)}));
-vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(2.+seed*5.)*pixel*(10./-mv.z);gl_Position=projectionMatrix*mv;}`,
-    fragmentShader: `varying float vSeed;varying float vFade;uniform vec3 colorA,colorB;
-void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);a*=a;
-gl_FragColor=vec4(mix(colorA,colorB,vSeed)*a*vFade*.9,1.);}`,
-  });
-  const points = new T.Points(geometry, material);
-  points.frustumCulled = false;
-  return { root: points, material };
 }

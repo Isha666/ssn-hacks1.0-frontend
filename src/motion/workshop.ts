@@ -2,74 +2,58 @@ import { clamp, smooth } from "./choreography";
 import { faqs } from "../content/sections";
 import type { FaqCategory, TrackId } from "../content/sections";
 
-/** Shared mutable model between the HTML sections and the Workshop scene. */
+/** Discrete state the Submission and Contact overlays share with the scene's stations. */
 export interface WorkshopModel {
-  /** Continuous station value: 0 = Submission forge, 1 = FAQ oracle, 2 = Contact signal. */
-  station: number;
-  /** 0..1 how far the region has entered the viewport (drives the seam). */
-  enter: number;
   completion: number;
   step: number;
   track: TrackId | null;
   transmit: "idle" | "sending" | "sent";
   transmitStart: number;
-  /** Continuous FAQ position driven by scroll (0..count-1). */
-  faqPhase: number;
-  /** Scroll progress through the pinned workshop, 0..1. */
-  progress: number;
+  /** Seconds timestamp of the latest contact/transmit pulse. */
   pulse: number;
-  pointerX: number;
-  pointerY: number;
-  paused: boolean;
   reduced: boolean;
-  visible: boolean;
 }
 
-export const createWorkshopModel = (
-  reduced: boolean,
-  paused: boolean,
-): WorkshopModel => ({
-  station: 0,
-  enter: 0,
+export type Touch = (patch: Partial<WorkshopModel>) => void;
+
+export const createWorkshopModel = (reduced: boolean): WorkshopModel => ({
   completion: 0,
   step: 0,
   track: null,
   transmit: "idle",
   transmitStart: 0,
-  faqPhase: 0,
-  progress: 0,
   pulse: -10,
-  pointerX: 0,
-  pointerY: 0,
-  paused,
   reduced,
-  visible: false,
 });
 
 export const TRANSMIT_SECONDS = 2.8;
 
 /**
- * Pinned-stage choreography for the shaft below the prizes. One scroll progress value
- * drives the descent between stations, chapter overlays and the FAQ orbit, the same way
- * the journey above maps scroll to its chapters.
+ * The journey continues after the prize. `after` is scroll progress through that
+ * continuation (0..1). The camera rides the second conduit from the prize frame to
+ * the forge, the oracle and the signal loop, as the first conduit carries it to the prize.
  */
 export const afterStops = {
-  submit: 0.1,
-  faq: 0.36,
-  faqEnd: 0.62,
-  contact: 0.9,
+  submit: 0.18,
+  faq: 0.44,
+  faqEnd: 0.64,
+  contact: 0.95,
 } as const;
-export function afterChapter(p: number) {
+export function afterChapter(a: number) {
   return {
-    station: smooth(0.22, 0.34, p) + smooth(0.66, 0.78, p),
-    submit: 1 - smooth(0.2, 0.26, p),
-    faq: smooth(0.3, 0.36, p) * (1 - smooth(0.64, 0.7, p)),
-    contact: smooth(0.74, 0.8, p),
+    /** Prize copy fades as the camera leaves the frame. */
+    leave: smooth(0, 0.035, a),
+    /** Camera station along the conduit: 0 prize, 1 forge, 2 oracle, 3 signal loop. */
+    travel:
+      smooth(0.02, 0.135, a) + smooth(0.3, 0.41, a) + smooth(0.7, 0.81, a),
+    submit: smooth(0.1, 0.15, a) * (1 - smooth(0.29, 0.33, a)),
+    faq: smooth(0.39, 0.44, a) * (1 - smooth(0.67, 0.71, a)),
+    contact: smooth(0.8, 0.86, a),
   };
 }
-export function faqPhase(p: number, count = faqs.length) {
+export function faqPhase(a: number, count = faqs.length) {
   return (
-    clamp((p - afterStops.faq) / (afterStops.faqEnd - afterStops.faq)) *
+    clamp((a - afterStops.faq) / (afterStops.faqEnd - afterStops.faq)) *
     (count - 1)
   );
 }

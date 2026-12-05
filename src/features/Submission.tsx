@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { CSSProperties, MutableRefObject, ReactNode, Ref } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { stackSuggestions, submissionSteps, tracks } from "../content/sections";
 import {
   DECK_LIMIT,
@@ -14,8 +14,8 @@ import {
   stepErrors,
   validateDraft,
 } from "../motion/workshop";
-import type { SubmissionDraft, WorkshopModel } from "../motion/workshop";
-import type { Touch } from "./Afterword";
+import type { SubmissionDraft } from "../motion/workshop";
+import type { Touch } from "../motion/workshop";
 import { TrackGlyph } from "./glyphs";
 
 const stages = [
@@ -74,11 +74,11 @@ function Field({
 export default function Submission({
   ref,
   touch,
-  model,
+  reduced,
 }: {
   ref: Ref<HTMLElement>;
   touch: Touch;
-  model: MutableRefObject<WorkshopModel>;
+  reduced: boolean;
 }) {
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
@@ -152,7 +152,6 @@ export default function Submission({
       hash,
       time,
     });
-    const reduced = model.current.reduced;
     touch({
       transmit: "sending",
       transmitStart: performance.now() / 1000,

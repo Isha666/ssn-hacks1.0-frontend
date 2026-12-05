@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { Ref } from "react";
 import { contact } from "../content/sections";
-import type { Touch } from "./Afterword";
+import type { Touch } from "../motion/workshop";
 import { Icon } from "./glyphs";
 
 /** Contact reads as light copy beside the signal loop, which pulses on every action. */

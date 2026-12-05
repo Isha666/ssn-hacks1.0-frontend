@@ -2218,3 +2218,29 @@ html:not([data-scene-intro="ready"]) .progress-rail {
     gap: 7px;
   }
 }
+
+/* The journey continues past the prize: Submission, FAQ and Contact ride the second conduit. */
+.journey:not(.no-webgl) {
+  height: 1150svh;
+}
+.journey-split {
+  position: absolute;
+  top: 450svh;
+  height: 1px;
+  width: 1px;
+  pointer-events: none;
+}
+.submit-anchor {
+  top: calc(450svh + 600svh * 0.18);
+}
+.faq-anchor {
+  top: calc(450svh + 600svh * 0.44);
+}
+.contact-anchor {
+  top: calc(450svh + 600svh * 0.95);
+}
+.stage {
+  --submit: 0;
+  --faq: 0;
+  --contact: 0;
+}

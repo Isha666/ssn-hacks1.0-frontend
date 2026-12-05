@@ -80,9 +80,10 @@ for (const viewport of viewports)
     );
     await page.screenshot({ path: info.outputPath("orbit.png") });
     await page.evaluate(() => {
-      const n = document.querySelector(".journey") as HTMLElement;
       scrollTo({
-        top: (n.offsetHeight - innerHeight) * 0.845,
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          0.845,
         behavior: "instant",
       });
     });
@@ -121,7 +122,7 @@ for (const viewport of viewports)
       "prizes",
     );
     await expect(
-      page.getByRole("heading", { name: "Make something worth showing." }),
+      page.getByRole("heading", { name: /Make something\s*worth showing/ }),
     ).toBeVisible();
     expect(
       await page.evaluate(
@@ -143,9 +144,10 @@ test("brochure opens on the description thread, restores focus and passes access
 }) => {
   await page.goto("/");
   await page.evaluate(() => {
-    const n = document.querySelector(".journey") as HTMLElement;
     scrollTo({
-      top: (n.offsetHeight - innerHeight) * 0.845,
+      top:
+        (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+        0.845,
       behavior: "instant",
     });
   });
@@ -316,9 +318,10 @@ test("scroll draws and retracts the conduit while only the helix dissolves", asy
     [0.845, 0.45, 0.65],
   ]) {
     await page.evaluate((value) => {
-      const element = document.querySelector(".journey") as HTMLElement;
       scrollTo({
-        top: (element.offsetHeight - innerHeight) * value,
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          value,
         behavior: "instant",
       });
     }, progress);
@@ -355,9 +358,10 @@ test("helix descent leads into an early coin transition and a staged prize assem
   const canvas = page.locator(".webgl canvas");
   const scroll = async (value: number) => {
     await page.evaluate((p) => {
-      const node = document.querySelector(".journey") as HTMLElement;
       scrollTo({
-        top: (node.offsetHeight - innerHeight) * p,
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          p,
         behavior: "instant",
       });
     }, value);
@@ -437,9 +441,10 @@ test("brochure entry reuses warmed shaders without requesting the PDF", async ({
   await page.getByRole("button", { name: "Pause motion", exact: true }).click();
   const scroll = async (p: number) => {
     await page.evaluate((value) => {
-      const node = document.querySelector(".journey") as HTMLElement;
       scrollTo({
-        top: (node.offsetHeight - innerHeight) * value,
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          value,
         behavior: "instant",
       });
     }, p);
@@ -466,4 +471,44 @@ test("brochure entry reuses warmed shaders without requesting the PDF", async ({
     page.getByRole("button", { name: "View brochure", exact: true }),
   ).toBeVisible();
   expect(requests).toEqual([]);
+});
+
+test("the conduit continues from the prize to submission, FAQ and contact", async ({
+  page,
+}, info) => {
+  // Four long camera rides under software WebGL exceed the default budget.
+  test.slow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator(".webgl canvas")).toHaveAttribute(
+    "data-shaders-ready",
+    "true",
+    { timeout: 60000 },
+  );
+  await page.getByRole("button", { name: "Pause motion", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  for (const [link, heading, travel] of [
+    ["Submit", /Transmit your build/, "1.000"],
+    ["FAQ", /Questions,\s*answered/, "2.000"],
+    ["Contact", /make\s*contact/, "3.000"],
+  ] as const) {
+    await nav.getByRole("link", { name: link }).click();
+    await expect(page.locator(".webgl canvas")).toHaveAttribute(
+      "data-after-travel",
+      travel,
+      { timeout: 20000 },
+    );
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`${link}.png`) });
+  }
+  // Reverse scroll returns to the prize framing.
+  await nav.getByRole("link", { name: "Prizes" }).click();
+  await expect(page.locator(".webgl canvas")).toHaveAttribute(
+    "data-after-travel",
+    "0.000",
+    { timeout: 20000 },
+  );
+  await expect(
+    page.getByRole("heading", { name: /Make something\s*worth showing/ }),
+  ).toBeVisible();
 });

@@ -6,6 +6,9 @@ import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { floatingCoins } from "./Coins";
+import { continuation } from "./Continuation";
+import { afterChapter, faqPhase } from "../motion/workshop";
+import type { WorkshopModel } from "../motion/workshop";
 import { magicField, weaveEntrance, umbilical, helixBreakup } from "./Magic";
 import {
   attachSceneInput,
@@ -43,6 +46,9 @@ import {
 } from "./FactoryParts";
 export interface MotionModel {
   progress: number;
+  /** Progress through the continuation after the prize (Submission, FAQ, Contact). */
+  after: number;
+  work: WorkshopModel;
   selected: number | null;
   pointerX: number;
   pointerY: number;
@@ -105,7 +111,8 @@ function Factory({ model, onReady, onFact }: Props) {
       weave = weaveEntrance(engine.root),
       breakup = helixBreakup(engine.spiral),
       intake = umbilical(f.chrome),
-      outlet = umbilical(f.chrome);
+      outlet = umbilical(f.chrome),
+      onward = continuation(f);
     dust.material.uniforms.path.value = thread.dustMat.uniforms.path.value;
     const primary = engine.spiral.children[0] as T.Mesh;
     const terminals = [
@@ -118,7 +125,14 @@ function Factory({ model, onReady, onFact }: Props) {
         point.add(new T.Vector3().fromBufferAttribute(attribute, i));
       return point.multiplyScalar(1 / 20);
     });
-    root.add(magic.root, coins.root, gates.root, intake.root, outlet.root);
+    root.add(
+      magic.root,
+      coins.root,
+      gates.root,
+      intake.root,
+      outlet.root,
+      onward.root,
+    );
     engine.root.add(weave.root);
     root.add(dust.root, engine.seed);
     root.add(
@@ -228,6 +242,7 @@ function Factory({ model, onReady, onFact }: Props) {
       breakup,
       intake,
       outlet,
+      onward,
     };
   }, [gl, scene, camera]);
   useEffect(() => {
@@ -289,6 +304,7 @@ function Factory({ model, onReady, onFact }: Props) {
       parts.env.dispose();
       parts.floor.floor.getRenderTarget().dispose();
       parts.composer.dispose();
+      parts.onward.dispose();
 
       disposeTree(parts.root);
     };
@@ -305,6 +321,20 @@ function Factory({ model, onReady, onFact }: Props) {
       new T.Vector3(-4.95 * scale, 3.8 * scale, 0)
         .applyAxisAngle(new T.Vector3(0, 1, 0), -0.18)
         .add(new T.Vector3(center, -(phone ? 1.1 : 0.9), 0)),
+    );
+    // The second conduit leaves the prize frame; stations sit at the prize's scale.
+    const prize = parts.prize.root;
+    prize.scale.setScalar(scale);
+    prize.position.set(center, phone ? -1.1 : -0.9, 0);
+    prize.rotation.y = -0.18;
+    parts.onward.layout(
+      prize,
+      {
+        position: new T.Vector3(14, 1.3, 14.5),
+        aim: new T.Vector3(14, phone ? -0.25 : 0.2, 0),
+      },
+      portrait,
+      phone,
     );
     invalidate();
   }, [parts, size, gl, invalidate]);
@@ -383,6 +413,9 @@ function Factory({ model, onReady, onFact }: Props) {
       ride = helixTravel(p),
       scale = phone ? 0.64 : portrait ? 0.86 : 1;
     const { engine, thread, cards, dust, prize } = parts;
+    const onward = afterChapter(m.after),
+      cool = smooth(0.05, 0.9, onward.travel),
+      ambientWarmth = warmth * (1 - cool);
     if (m.reduced || m.paused || p > 0.035) entrance.current = 2.4;
     else if (ready.current && shadersReady.current)
       entrance.current = Math.min(2.4, entrance.current + dt);
@@ -477,7 +510,7 @@ function Factory({ model, onReady, onFact }: Props) {
     parts.intake.root.visible = true;
     parts.outlet.root.visible = true;
 
-    parts.magic.root.visible = p < 0.925;
+    parts.magic.root.visible = p < 0.925 || onward.travel > 0.02;
     parts.stars.visible = p < 0.925;
     parts.magic.material.uniforms.time.value = t;
     parts.magic.material.uniforms.progress.value = p;
@@ -486,7 +519,7 @@ function Factory({ model, onReady, onFact }: Props) {
       motion.current.x,
       -motion.current.y,
     );
-    parts.magic.material.uniforms.warmth.value = warmth;
+    parts.magic.material.uniforms.warmth.value = ambientWarmth;
     parts.magic.material.uniforms.readingEdge.value = phone
       ? 0.95
       : portrait
@@ -649,7 +682,7 @@ function Factory({ model, onReady, onFact }: Props) {
       );
       card.nebula.uniforms.time.value = 0;
     });
-    prize.root.visible = travel > 0.005;
+    prize.root.visible = travel > 0.005 && onward.travel < 1.4;
     prize.root.scale.setScalar(phone ? 0.48 : portrait ? 0.65 : 0.88);
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
@@ -714,9 +747,11 @@ function Factory({ model, onReady, onFact }: Props) {
     gl.domElement.dataset.shadersReady = String(shadersReady.current);
     gl.domElement.dataset.collisions = String(parts.pendulums.collisions);
     parts.background.material.uniforms.time.value = t;
-    parts.background.material.uniforms.warmth.value = warmth;
+    parts.background.material.uniforms.warmth.value = ambientWarmth;
     parts.floor.mist.uniforms.time.value = t;
     parts.floor.mist.uniforms.warmth.value = warmth;
+    // The reflection pass only matters near the factory; skip it down the conduit.
+    parts.floor.root.visible = onward.travel < 0.7;
     // Scroll samples the very same arc-length-parameterized curve used by the wire.
     const anchor = thread.pointAt(travel),
       start = thread.curve.getPointAt(0),
@@ -745,6 +780,9 @@ function Factory({ model, onReady, onFact }: Props) {
     );
     camera.position.y += ride.descent;
     aim.y += ride.descent;
+    // After the prize the camera keeps riding a wire: the conduit to the stations.
+    if (onward.travel > 0)
+      parts.onward.cameraAt(onward.travel, camera.position, aim);
     const inspecting = applyInspection(
       camera,
       aim,
@@ -850,6 +888,19 @@ function Factory({ model, onReady, onFact }: Props) {
       .map((n) => n.toFixed(2))
       .join(",");
 
+    const onwardBusy = parts.onward.update({
+      travel: onward.travel,
+      faqPhase: faqPhase(m.after),
+      time: t,
+      dt,
+      animate: !m.paused && !m.reduced,
+      reduced: m.reduced,
+      pointerX: motion.current.x,
+      pointerY: motion.current.y,
+      camera,
+      work: m.work,
+    });
+    gl.domElement.dataset.afterTravel = onward.travel.toFixed(3);
     markView(gl, inspection.current);
     const sourceScreen = engine.root.position.clone().project(camera);
     gl.domElement.dataset.sourceScreen = `${sourceScreen.x.toFixed(3)},${sourceScreen.y.toFixed(3)}`;
@@ -880,7 +931,7 @@ function Factory({ model, onReady, onFact }: Props) {
       ready.current = true;
       onReady();
     }
-    if (inspecting && m.visible) state.invalidate();
+    if ((inspecting || onwardBusy) && m.visible) state.invalidate();
     if (
       m.visible &&
       !m.reduced &&
