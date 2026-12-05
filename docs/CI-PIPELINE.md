@@ -77,3 +77,5 @@ For changes to this pipeline, run node --test scripts/ci-scope.test.mjs, node sc
 ## Hosted verification
 
 The revised workflow's full-check path passed in [PR #7](https://github.com/Isha666/ssn-hacks1.0-frontend/pull/7), including the production browser suite. This documentation-only follow-up exercises the fast path on the actual hosted runner: repository validation and the seven classifier tests must run, while dependency installation, frontend build and browser steps must be skipped. The required PR checks job must still report success.
+
+The full run reported 17 first-attempt passes and one successful retry: the 1920 px journey exceeded its 90-second total test budget while taking a prize screenshot after its application assertions had passed. This remains a hosted-rendering timing flake to monitor; passing CI does not imply every browser test passed on its first attempt. A repeated failure still blocks the merge.
