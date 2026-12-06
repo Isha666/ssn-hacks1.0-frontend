@@ -604,6 +604,7 @@ a:focus-visible {
   justify-content: space-between;
   align-items: center;
   gap: 20px;
+  pointer-events: none;
 }
 .scroll-note {
   font-size: 10px;
@@ -622,6 +623,7 @@ a:focus-visible {
   font-size: 11px;
   color: #cab9de;
   backdrop-filter: blur(6px);
+  pointer-events: auto;
 }
 .motion-toggle > span {
   font-size: 14px;

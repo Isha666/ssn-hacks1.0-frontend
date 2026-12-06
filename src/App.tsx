@@ -221,12 +221,19 @@ export default function App() {
         const scroll = {
           y: top + Math.max(1, range) * journeyScrollPosition(entry),
         };
+        let expectedY = window.scrollY;
         navigationTween.current = gsap.to(scroll, {
           y: destination,
           duration: 1.05,
           ease: "power2.inOut",
-          onUpdate: () =>
-            window.scrollTo({ top: scroll.y, behavior: "instant" }),
+          onUpdate: () => {
+            if (Math.abs(window.scrollY - expectedY) > 8) {
+              navigationTween.current?.kill();
+              return;
+            }
+            window.scrollTo({ top: scroll.y, behavior: "instant" });
+            expectedY = window.scrollY;
+          },
         });
       } else
         window.scrollTo({
