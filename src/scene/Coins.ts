@@ -84,6 +84,7 @@ export function floatingCoins(count: number) {
     instant = false,
     scroll = 0,
     scrollForce = 0,
+    chestOpen = 1,
   ) {
     root.position.x = center;
     start.copy(origin).sub(root.position);
@@ -120,7 +121,9 @@ export function floatingCoins(count: number) {
         target.x += Math.cos(a) * 0.45;
         target.y += Math.sin(a) * 0.45;
       }
-      target.lerpVectors(start, target, build);
+      const burst = T.MathUtils.smoothstep(chestOpen, (i / count) * 0.5, 1);
+      target.y += chestOpen * 1.5;
+      target.lerpVectors(start, target, build * (0.24 + burst * 0.76));
       target.y += Math.sin(age * Math.PI) * 1.8;
       const follow = instant
         ? 1
@@ -132,7 +135,10 @@ export function floatingCoins(count: number) {
         a + time * 0.23,
         seed.angle + time * 0.12,
       );
-      const coinSize = seed.scale * T.MathUtils.smoothstep(age, 0, 0.12);
+      const coinSize =
+        seed.scale *
+        T.MathUtils.smoothstep(age, 0, 0.12) *
+        (i < count * 0.5 ? 1 : burst);
       dummy.scale.set(
         coinSize * (1 + Math.abs(bend) * 0.25),
         coinSize * (1 - Math.abs(bend) * 0.12),

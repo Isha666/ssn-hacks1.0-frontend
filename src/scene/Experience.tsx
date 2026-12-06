@@ -604,6 +604,7 @@ function Factory({ model, onReady, onFact }: Props) {
     thread.dustMat.uniforms.time.value = t;
     thread.dustMat.uniforms.opacity.value =
       threadReveal * Math.sqrt(draw) * (1 - smooth(0.875, 0.925, p));
+    const animateCards = !m.reduced && !m.paused;
     let settling = false;
     cards.forEach((card, i) => {
       const target = m.selected === i ? 1 : 0,
@@ -658,10 +659,13 @@ function Factory({ model, onReady, onFact }: Props) {
       card.root.visible = p > 0.07 && leave < 0.999;
       card.art.rotation.set(
         0.04,
-        t * 0.15 + i * 0.3,
+        t * 0.15 + i * 0.3 + (m.reduced ? 0 : focus * Math.PI * 0.85),
         Math.sin(t * 0.2 + i) * 0.08,
       );
-      card.nebula.uniforms.time.value = 0;
+      card.nebula.uniforms.time.value =
+        animateCards && m.selected === i
+          ? card.nebula.uniforms.time.value + dt * 2.8
+          : card.nebula.uniforms.time.value;
     });
     const standBuild = smooth(0.932, 0.947, p);
     gl.domElement.dataset.standBuild = standBuild.toFixed(3);
@@ -683,7 +687,11 @@ function Factory({ model, onReady, onFact }: Props) {
       light.intensity = light.userData.power * warmth;
     });
 
-    const opened = m.reduced ? 1 : smooth(0.938, 0.955, p);
+    const revealChest = smooth(0.938, 0.955, p);
+    const chestCycle = (1 - Math.cos((t * 2 * Math.PI) / 5.2)) * 0.5;
+    const opened = m.reduced
+      ? 1
+      : revealChest * mix(1, chestCycle, smooth(0.975, 0.99, p));
     prize.lids.forEach((lid, i) => {
       const retract = smooth(0.6, 1, opened);
       lid.rotation.z = (i === 0 ? -1 : 1) * opened * 1.25;
@@ -886,6 +894,7 @@ function Factory({ model, onReady, onFact }: Props) {
       m.paused || m.reduced,
       p,
       m.reduced ? 0 : scrollImpulse.current,
+      opened,
     );
     gl.domElement.dataset.coinsVisible = String(parts.coins.root.visible);
     gl.domElement.dataset.coinPointer = hit

@@ -1750,6 +1750,3 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   background: radial-gradient(ellipse at 66% 51%, #ffe29875, transparent 55%);
   transform: translateX(calc((1 - var(--prize-crossing, 0)) * -28%));
 }
-.stage:has(.prize-crossing) .webgl {
-  filter: blur(calc(var(--prize-crossing, 0) * 3px));
-}
