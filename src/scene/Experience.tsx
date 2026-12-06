@@ -827,8 +827,8 @@ function Factory({ model, onReady, onFact }: Props) {
             const end = center.y + (i === 0 ? half : -half);
             const bend = (y - end) * 0.62;
             const slack = Math.min(
-              size.height * 0.13,
-              Math.hypot(x - center.x, y - end) * 0.48,
+              size.height * 0.27,
+              Math.hypot(x - center.x, y - end) * 0.75,
             );
             const gust = m.reduced
               ? 0

@@ -138,7 +138,7 @@ These values come from [choreography.ts](../src/motion/choreography.ts) and [Exp
 | 0.846–0.935 | Rose brochure station. Open at 0.871–0.89 and close at 0.916–0.935. |
 | 0.91–0.955 | Rose gives way to amber. |
 | 0.846–0.945 | Camera follows the cable with a reading stop at 0.88–0.911. |
-| 0.846–0.881 | Rose petals sweep in as About fades. The silk bows between pinned clasps. Pause and reduced motion stop ambient drift. |
+| 0.846–0.881 | Curved rose panels sweep across the frame as About fades, followed by drifting petals. The silk bows between pinned clasps. Pause and reduced motion stop ambient drift. |
 | 0.875–0.925 | Atmospheric motes/wisps and thread dust fade away; stars also stop before Prizes. |
 | 0.918 + 0.004 × numeral index | Each prize glyph begins its staggered drop, over a 0.043 progress span. |
 | 0.935–0.955 | Pedestal lids open/retract and the laurel unfolds. |
@@ -313,7 +313,7 @@ Use this pattern for new boundaries:
 | --- | --- | --- |
 | Hero → About | Camera descends; helix and cards turn together through a woven membrane. | Supported source, helix axis, first outgoing connector. |
 | Facts → Brochure | Helix erodes into particles; thinner wire is drawn; book unfolds at its mount. | Glass world recedes, paragraph is readable, wire never jumps. |
-| Brochure → Prizes | Gold links assemble as the book closes. A brief blur and pink-to-gold lighting sweep lead into the stand, which builds after 0.932. | Book completes its exit; cable meets prize fitting; particles cease before coin field. |
+| Brochure → Prizes | Gold links assemble as the book closes. A brief blur and a sideways sweep of amber bands lead into the stand, which builds after 0.932. | Book completes its exit; cable meets prize fitting; particles cease before coin field. |
 | Prizes → Tracks, planned | Coin field bends/settles back to the prize volume; curved web opens around the wall inlet. | Conduit and two grounded mechanisms; no coins copied into every later section. |
 | Tracks → Timeline, planned | Gallery rail feeds axle; a soft local defocus resolves into calendar faces. | Pipe tangent, camera travel and cyan-to-coral color interpolation. |
 | Timeline → Registration, planned | Axle outlet flows into tube; lattice resolves and flexible sheet unfurls. | Actual tube connection, no blackout, calm color shift to mint. |

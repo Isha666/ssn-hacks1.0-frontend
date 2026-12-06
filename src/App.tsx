@@ -231,6 +231,14 @@ export default function App() {
             failed ? 0 : smooth(0.914, 0.951, p) * (1 - smooth(0.965, 1, p)),
           ),
         );
+        el.style.setProperty(
+          "--rose-gate",
+          String(
+            failed || reduced
+              ? 0
+              : smooth(0.838, 0.855, p) * (1 - smooth(0.855, 0.877, p)),
+          ),
+        );
         el.dataset.petals = String(rose > 0 && !failed);
         el.style.setProperty(
           "--book-visible",
@@ -598,6 +606,7 @@ export default function App() {
               </div>
             </div>
           </div>
+          <div className="rose-gate" aria-hidden="true" />
           <div className="prize-crossing" aria-hidden="true" />
           <section
             className="prize-ui"
