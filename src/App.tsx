@@ -273,12 +273,17 @@ export default function App() {
       navigationTween.current?.kill();
       model.current.trackSelected = null;
     };
+    // A jump's target is in pixels for the old layout, so a resize or rotation
+    // mid-jump would land in the wrong place: stop the jump where it is.
+    const stop = () => navigationTween.current?.kill();
     window.addEventListener("wheel", cancel, { passive: true });
     window.addEventListener("touchstart", cancel, { passive: true });
+    window.addEventListener("resize", stop);
     return () => {
       cancel();
       window.removeEventListener("wheel", cancel);
       window.removeEventListener("touchstart", cancel);
+      window.removeEventListener("resize", stop);
     };
   }, []);
   const navigateAfter = useCallback(
