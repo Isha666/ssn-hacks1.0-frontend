@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { journeyScrollPosition } from "../../src/motion/choreography";
 const viewports = [
   { name: "desktop", width: 1440, height: 900 },
   { name: "wide", width: 1920, height: 1080 },
@@ -49,8 +50,23 @@ for (const viewport of viewports)
       "data-card-text-clear",
       "true",
     );
+    const navMenuToggle = page.locator(".nav-menu-toggle");
+    const clickNavSection = async (name: "About" | "Prizes") => {
+      if (await navMenuToggle.isVisible()) {
+        await navMenuToggle.click();
+        await page
+          .locator("#mobile-nav-drawer")
+          .getByRole("link", { name, exact: true })
+          .click();
+      } else {
+        await page
+          .locator(".nav-links-desktop")
+          .getByRole("link", { name, exact: true })
+          .click();
+      }
+    };
     await page.screenshot({ path: info.outputPath("hero.png") });
-    await page.getByRole("link", { name: "About", exact: true }).click();
+    await clickNavSection("About");
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
       "about",
@@ -79,13 +95,14 @@ for (const viewport of viewports)
         ) < 0.01,
     );
     await page.screenshot({ path: info.outputPath("orbit.png") });
-    await page.evaluate(() => {
-      const n = document.querySelector(".journey") as HTMLElement;
+    await page.evaluate((position) => {
       scrollTo({
-        top: (n.offsetHeight - innerHeight) * 0.845,
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          position,
         behavior: "instant",
       });
-    });
+    }, journeyScrollPosition(0.845));
     await expect(
       page.getByRole("heading", { name: "A national student hackathon." }),
     ).toBeVisible();
@@ -125,12 +142,13 @@ for (const viewport of viewports)
       await expect(path).toHaveAttribute("d", /^M /);
     await page.screenshot({ path: info.outputPath("book.png") });
     await page.getByRole("link", { name: "Prizes", exact: true }).click();
+
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
       "prizes",
     );
     await expect(
-      page.getByRole("heading", { name: "Make something worth showing." }),
+      page.getByRole("heading", { name: /Make something\s*worth showing/ }),
     ).toBeVisible();
     expect(
       await page.evaluate(
@@ -151,13 +169,15 @@ test("brochure opens on the description thread, restores focus and passes access
   page,
 }) => {
   await page.goto("/");
-  await page.evaluate(() => {
-    const n = document.querySelector(".journey") as HTMLElement;
+  await page.evaluate((position) => {
     scrollTo({
-      top: (n.offsetHeight - innerHeight) * 0.898,
+      top:
+        (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+        position,
+
       behavior: "instant",
     });
-  });
+  }, journeyScrollPosition(0.845));
   await page
     .getByRole("button", { name: "View brochure", exact: true })
     .click();
@@ -325,12 +345,13 @@ test("scroll draws and retracts the conduit while only the helix dissolves", asy
     [0.845, 0.45, 0.65],
   ]) {
     await page.evaluate((value) => {
-      const element = document.querySelector(".journey") as HTMLElement;
       scrollTo({
-        top: (element.offsetHeight - innerHeight) * value,
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          value,
         behavior: "instant",
       });
-    }, progress);
+    }, journeyScrollPosition(progress));
     await page.waitForFunction(
       (value) =>
         Math.abs(
@@ -363,13 +384,14 @@ test("helix descent leads into an early coin transition and a staged prize assem
   await page.getByRole("button", { name: "Pause motion", exact: true }).click();
   const canvas = page.locator(".webgl canvas");
   const scroll = async (value: number) => {
-    await page.evaluate((p) => {
-      const node = document.querySelector(".journey") as HTMLElement;
+    await page.evaluate((position) => {
       scrollTo({
-        top: (node.offsetHeight - innerHeight) * p,
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          position,
         behavior: "instant",
       });
-    }, value);
+    }, journeyScrollPosition(value));
     await page.waitForFunction(
       (p) =>
         Math.abs(
@@ -450,12 +472,13 @@ test("brochure entry reuses warmed shaders without requesting the PDF", async ({
   await page.getByRole("button", { name: "Pause motion", exact: true }).click();
   const scroll = async (p: number) => {
     await page.evaluate((value) => {
-      const node = document.querySelector(".journey") as HTMLElement;
       scrollTo({
-        top: (node.offsetHeight - innerHeight) * value,
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          value,
         behavior: "instant",
       });
-    }, p);
+    }, journeyScrollPosition(p));
     await page.waitForFunction(
       (value) =>
         Math.abs(
@@ -494,4 +517,382 @@ test("brochure entry reuses warmed shaders without requesting the PDF", async ({
     .poll(async () => Number(await canvas.getAttribute("data-chain-links")))
     .toBeLessThan(10);
   expect(requests).toEqual([]);
+});
+
+test("the conduit continues from Registration to submission, FAQ and contact", async ({
+  page,
+}, info) => {
+  // Four long camera rides under software WebGL exceed the default budget.
+  test.slow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator(".webgl canvas")).toHaveAttribute(
+    "data-shaders-ready",
+    "true",
+    { timeout: 60000 },
+  );
+  await page.getByRole("button", { name: "Pause motion", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  for (const [link, heading, travel] of [
+    ["Submit", /Transmit your build/, "1.000"],
+    ["FAQ", /Questions,\s*answered/, "2.000"],
+    ["Contact", /make\s*contact/, "3.000"],
+  ] as const) {
+    await nav.getByRole("link", { name: link }).click();
+    await expect(page.locator(".webgl canvas")).toHaveAttribute(
+      "data-after-travel",
+      travel,
+      { timeout: 20000 },
+    );
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`${link}.png`) });
+  }
+  // Reverse scroll returns to Registration, where the conduit begins.
+  await nav.getByRole("link", { name: "Register" }).click();
+  await expect(page.locator(".webgl canvas")).toHaveAttribute(
+    "data-after-travel",
+    "0.000",
+    { timeout: 20000 },
+  );
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "registration",
+  );
+});
+
+test("Time Engine scroll, milestones and reverse transition stay readable", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.goto("/");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+  await page.getByRole("button", { name: "Pause motion", exact: true }).click();
+  await page.getByRole("link", { name: "Tracks", exact: true }).click();
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "tracks",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Find your next frontier." }),
+  ).toBeVisible();
+  await expect(page.locator(".tracks-detail h3")).toHaveText("AI & ML");
+  await page.locator(".track-selectors button").nth(4).click();
+  await expect(page.locator(".tracks-detail h3")).toHaveText("Gaming & XR");
+  await expect(page.locator(".tracks-detail")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("tracks-gallery.png") });
+
+  await page.getByRole("link", { name: "Timeline", exact: true }).click();
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "timeline",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Make every moment count." }),
+  ).toBeVisible();
+  await expect(page.locator(".countdown-values span")).toHaveCount(4);
+  await expect(page.locator(".live-clock")).toContainText("ASIA/KOLKATA");
+  await expect(page.locator(".milestone-list button")).toHaveCount(6);
+  await expect(page.locator(".tracks-ui")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate((position) => {
+      scrollTo({
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          position,
+        behavior: "instant",
+      });
+    }, journeyScrollPosition(1.3));
+    await page.waitForFunction(
+      () =>
+        Math.abs(
+          Number(
+            document.querySelector(".stage")?.getAttribute("data-progress"),
+          ) - 1.3,
+        ) < 0.01,
+    );
+    const trackBoxes = await page.evaluate(() =>
+      [".tracks-heading", ".tracks-detail"].map((selector) => {
+        const rect = document.querySelector(selector)!.getBoundingClientRect();
+        return {
+          selector,
+          x: rect.x,
+          y: rect.y,
+          right: rect.right,
+          bottom: rect.bottom,
+        };
+      }),
+    );
+    for (const box of trackBoxes) {
+      expect(box.x, box.selector).toBeGreaterThanOrEqual(-1);
+      expect(box.y, box.selector).toBeGreaterThanOrEqual(-1);
+      expect(box.right, box.selector).toBeLessThanOrEqual(viewport.width + 1);
+      expect(box.bottom, box.selector).toBeLessThanOrEqual(viewport.height + 1);
+    }
+    const trackOverlaps =
+      trackBoxes[0].x < trackBoxes[1].right &&
+      trackBoxes[0].right > trackBoxes[1].x &&
+      trackBoxes[0].y < trackBoxes[1].bottom &&
+      trackBoxes[0].bottom > trackBoxes[1].y;
+    expect(
+      trackOverlaps,
+      `tracks overlap at ${viewport.width}x${viewport.height}`,
+    ).toBe(false);
+
+    await page.evaluate((position) => {
+      scrollTo({
+        top:
+          (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+          position,
+        behavior: "instant",
+      });
+    }, journeyScrollPosition(1.7));
+    await page.waitForFunction(
+      () =>
+        Number(
+          document.querySelector(".stage")?.getAttribute("data-progress"),
+        ) > 1.69,
+    );
+    const boxes = await page.evaluate(() =>
+      [".timeline-heading", ".timeline-clock", ".timeline-detail"].map(
+        (selector) => {
+          const rect = document
+            .querySelector(selector)!
+            .getBoundingClientRect();
+          return {
+            selector,
+            x: rect.x,
+            y: rect.y,
+            right: rect.right,
+            bottom: rect.bottom,
+          };
+        },
+      ),
+    );
+    for (const box of boxes) {
+      expect(box.x, box.selector).toBeGreaterThanOrEqual(-1);
+      expect(box.y, box.selector).toBeGreaterThanOrEqual(-1);
+      expect(box.right, box.selector).toBeLessThanOrEqual(viewport.width + 1);
+      expect(box.bottom, box.selector).toBeLessThanOrEqual(viewport.height + 1);
+    }
+    for (const [a, b] of [
+      [0, 1],
+      [0, 2],
+      [1, 2],
+    ]) {
+      const left = boxes[a],
+        right = boxes[b];
+      const overlaps =
+        left.x < right.right &&
+        left.right > right.x &&
+        left.y < right.bottom &&
+        left.bottom > right.y;
+      expect(
+        overlaps,
+        `${left.selector} overlaps ${right.selector} at ${viewport.width}x${viewport.height}`,
+      ).toBe(false);
+    }
+  }
+
+  await page.locator(".milestone-list button").nth(5).click();
+  await expect(page.locator(".milestone-list button").nth(5)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect
+    .poll(async () =>
+      Number(
+        await page.locator(".webgl canvas").getAttribute("data-time-focus"),
+      ),
+    )
+    .toBeGreaterThan(0.8);
+  await page.screenshot({
+    path: info.outputPath("timeline-final-milestone.png"),
+  });
+  await page.evaluate((position) => {
+    scrollTo({
+      top:
+        (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+        position,
+      behavior: "instant",
+    });
+  }, journeyScrollPosition(1.575));
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "tracks",
+  );
+  await expect(page.locator(".timeline-ui")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-progress",
+    "1.575",
+  );
+  expect(errors).toEqual([]);
+});
+
+test("registration prints a physical 3D receipt after validation, updates ink level, and reverses cleanly", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  await page.goto("/");
+  await expect(page.locator(".stage")).toHaveAttribute("data-ready", "true", {
+    timeout: 60000,
+  });
+
+  // Navigate directly via top-right Register action
+  await page.getByRole("link", { name: "Register", exact: true }).click();
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "registration",
+    { timeout: 10000 },
+  );
+  await expect(page.locator(".registration-heading h2")).toContainText(
+    "Make it official.",
+  );
+
+  // Heading stays outside the carpet panel, and scroll body has no internal scrollbar
+  const desktopPlacement = await page.evaluate(() => {
+    const heading = document
+      .querySelector(".registration-heading")
+      ?.getBoundingClientRect();
+    const panel = document
+      .querySelector(".registration-panel")
+      ?.getBoundingClientRect();
+    const body = document.querySelector(".registration-scroll-body");
+    const overflowY = body ? getComputedStyle(body).overflowY : "";
+    return {
+      headingOutsidePanel: Boolean(
+        heading && panel && heading.top < panel.top + 4,
+      ),
+      overflowY,
+    };
+  });
+  expect(desktopPlacement.headingOutsidePanel).toBe(true);
+  expect(desktopPlacement.overflowY).toBe("visible");
+
+  // Zooming out keeps the registration form attached in 3D matrix3d space
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect(page.locator(".registration-panel")).toBeVisible();
+  const matrixTransform = await page
+    .locator(".registration-panel")
+    .evaluate((el) => getComputedStyle(el).transform);
+  expect(matrixTransform).toContain("matrix");
+  await page
+    .getByRole("button", { name: "Reset model view", exact: true })
+    .click();
+  await expect(page.locator(".webgl canvas")).toHaveAttribute(
+    "data-view-zoom",
+    "1.000",
+  );
+
+  // Invalid submission focuses first invalid field without printing
+  await page.getByRole("button", { name: /Register team/i }).click();
+  await expect(page.locator("#reg-team-name")).toBeFocused();
+  const idleFeed = Number(
+    await page.locator(".webgl canvas").getAttribute("data-reg-feed"),
+  );
+  expect(idleFeed).toBeLessThan(0.25);
+
+  // Changing team size dynamically toggles member fields without internal scrollbars
+  await page.locator("#reg-team-size").selectOption("4");
+  await expect(page.locator("#reg-member-2-name")).toBeVisible();
+  await page.locator("#reg-team-size").selectOption("2");
+  await expect(page.locator("#reg-member-0-name")).toBeVisible();
+  await page.locator("#reg-team-name").fill("Quantum Pulse");
+  await page.locator("#reg-leader-name").fill("Kavya Nair");
+  await page.locator("#reg-leader-phone").fill("+91 98401 22334");
+  await page.locator("#reg-leader-email").fill("kavya@ssn.edu.in");
+  await page.locator("#reg-college").fill("SSN College of Engineering");
+  await page.locator("#reg-member-0-name").fill("Rohan Verma");
+  await page.locator("#reg-member-0-email").fill("rohan@ssn.edu.in");
+
+  // Submit -> physical receipt emerges (~1s / instant on reduced) & honest payment state
+  await page.getByRole("button", { name: /Register team/i }).click();
+  await expect(page.locator(".registration-status")).toContainText(
+    "Quantum Pulse",
+  );
+  await expect(page.locator(".registration-status")).toContainText(
+    "PAYMENT PENDING",
+  );
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/i }),
+  ).toBeDisabled();
+  await expect
+    .poll(async () =>
+      Number(
+        await page.locator(".webgl canvas").getAttribute("data-reg-unroll"),
+      ),
+    )
+    .toBeGreaterThan(0.95);
+  await expect
+    .poll(async () =>
+      Number(await page.locator(".webgl canvas").getAttribute("data-reg-feed")),
+    )
+    .toBeGreaterThan(0.95);
+  await page.screenshot({
+    path: info.outputPath("registration-printed.png"),
+  });
+
+  // Check phone viewport layout fits hamburger header and single-column form without overflow
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate((position) => {
+    scrollTo({
+      top:
+        (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+        position,
+      behavior: "instant",
+    });
+  }, journeyScrollPosition(2.42));
+  await expect(page.locator(".nav-menu-toggle")).toBeVisible();
+  const phoneLayout = await page.evaluate(() => {
+    const regLink = document
+      .querySelector('.site-header nav > a[href="#registration"]')
+      ?.getBoundingClientRect();
+    const body = document.querySelector(".registration-scroll-body");
+    return {
+      overflowX: document.documentElement.scrollWidth > innerWidth,
+      headerFits: Boolean(regLink && regLink.right <= innerWidth + 1),
+      bodyOverflowY: body ? getComputedStyle(body).overflowY : "",
+    };
+  });
+  expect(phoneLayout.overflowX).toBe(false);
+  expect(phoneLayout.headerFits).toBe(true);
+  expect(phoneLayout.bodyOverflowY).toBe("visible");
+
+  // Reverse scroll smoothly restores Time Engine
+  await page.evaluate((position) => {
+    scrollTo({
+      top:
+        (document.querySelector(".journey-split") as HTMLElement).offsetTop *
+        position,
+      behavior: "instant",
+    });
+  }, journeyScrollPosition(1.824));
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-chapter",
+    "timeline",
+  );
+  expect(errors).toEqual([]);
 });

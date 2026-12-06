@@ -30,6 +30,7 @@ Open the Local URL printed by Vite. Native scroll unfolds the cage and moves thr
 - An opening brochure folio with stationary controls, the supplied sponsorship PDF, keyboard focus handling and a registration-information dialog.
 - Reversible portal membranes at section boundaries, with gentle conduit deformation and a matching camera anchor.
 - A fixed light count, upfront shader/texture/geometry warm-up, and measured card ink bounds.
+- Submission, FAQ and Contact continue the same journey in the shared scene: a second conduit, built like the first, leaves Registration's outgoing socket and spirals down a vertical shaft around three stations while the camera rides it at the prize framing. Every stretch of scroll moves the scene: the forge assembles and its four step plates ride the wire (the submission is a demo; nothing is uploaded), every FAQ question rides the oracle's spiral in step with its answer, and the conduit ends in the Contact signal loop before a closing pull-back shows the whole wire.
 - Self-hosted fonts, shared materials, batched architecture, capped pixel ratio and paused/offscreen rendering suspension.
 
 Hero, the orbital About journey, the description/brochure handoff and the connected prize mechanism are implemented. Tracks, timeline, registration form, real payment and deployment remain outside this implementation. The registration control announces that details are pending and collects no data.

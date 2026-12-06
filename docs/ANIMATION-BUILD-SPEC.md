@@ -22,10 +22,12 @@ The runtime baseline documented here is the `main` implementation at `8a64542`. 
 | About facts | Implemented | Four independent landscape cards moving down a pitched helical path. |
 | Description and brochure | Implemented | Readable pitch, receding source globe, large scroll-opening book mounted to the conduit at both ends. |
 | Prizes | Implemented | Silver/copper apparatus, falling suspended ₹70,000 numerals, contacting pendulums and cursor-responsive coins. |
-| Tracks | Planned construction below | A curved, physically connected gallery wall with five independently animated specimens. |
-| Timeline and live clock | Planned construction below | Three calendar rollers, a real clock/countdown and a projected tesseract. |
+| Tracks | Implemented | A curved, physically connected gallery wall with five independently animated specimens and pending official labels. |
+| Timeline and live clock | Implemented | Three calendar rollers, an independent Asia/Kolkata clock, pending-aware event countdown, projected tesseract and connected axle conduits. |
 | Registration | Planned construction below | Stable form on a flexible sheet, filling ink reservoir and a physical one-second receipt feed. |
-| Contact | Planned construction below | A grounded chrome signal-loop sculpture, terminating the cable. |
+| Submission | Implemented | The Uplink forge: a glass capsule charged by a frontend-only form, four step plates riding the conduit's spiral and a transmit launch. Nothing is uploaded. |
+| FAQ | Implemented | The Oracle: a plasma core in an armillary with every question riding the conduit's spiral as a glass card, in step with the readable HTML answer. |
+| Contact | Implemented | A grounded chrome signal-loop sculpture terminating the cable, organiser tags circulating the loop, and a closing pull-back along the whole second conduit. |
 
 Do not bring the earlier black-hole movie back into this version. The current experience begins with a short wand/weave assembly and is then driven by native scroll. The original portfolio experiment is separate and must remain untouched.
 
@@ -101,7 +103,7 @@ For a new section, define its in/out ports and the camera's entry, reading and e
 
 ### Extending the current progress map
 
-The implemented 0–1 range covers Hero through Prizes only. Do not squeeze Tracks through Contact into the last 0.01 or blindly change existing thresholds. Introduce named section ranges and local progress deliberately, then migrate all existing functions, navbar stops, uniforms, tests and scroll distances together.
+Hero through Tracks retain their existing global landmarks. Timeline continues from 1.58 to 2.14; the progress mapping adds physical scroll after the former Tracks endpoint so existing scroll distances remain intact. New sections use named ranges and local progress deliberately.
 
 Suggested contract for that migration (a design contract, not an existing exported API):
 
@@ -215,7 +217,7 @@ Scroll changes the coin field's phase and transient curvature/stretch, so the fi
 
 ## 10. Tracks: build a curved specimen gallery
 
-**Planned, not implemented.** Reference: [Tracks wall](storyboard/04-tracks-wall.png). This section's identity is the real curved wall, not floating About cards with renamed text.
+Reference: [Tracks wall](storyboard/04-tracks-wall.png). Implemented in `src/scene/Tracks.ts`, `src/motion/choreography.ts` and the Tracks UI in `src/App.tsx`. This section's identity is the real curved wall, not floating About cards with renamed text.
 
 ### Geometry and arrangement
 
@@ -223,11 +225,13 @@ Use five regions along a shallow semicircular scaffold. Start with a radius arou
 
 Connect the incoming cable to the lower inlet fitting and route the outgoing cable through the opposite lower rail socket. Keep part of the preceding prize device visible while crossing the new threshold. Turn amber into cyan across the approach, not after the wall has already arrived.
 
+The shipped wall uses this radius and angle formula, five individually framed regions, cyan edge lighting and chrome rails. Its specimens are faceted crystals, nested rings, a flowing wire knot, an unfolding cube and a seeded three-arm galaxy. Scroll brings the wall in and chooses a focus; the five persistent HTML selectors, arrow keys, focus and pointer hover choose the active region. The readable detail panel states that the official name and description are to be announced. Its outgoing conduit feeds the implemented Timeline axle. WebGL failure keeps the heading, pending description and selectors in page flow.
+
 Build five local specimens: faceted crystals, nested/precessing rings, a flowing wireframe knot, an unfolding cube and an abstract spiral galaxy. These are visual placeholders for five official slots, not official track names. Store labels/descriptions separately. Use one readable HTML detail area and a five-button selector.
 
 ### Scroll and interaction
 
-Recommended local phases: 0–0.18 entry/rail reveal; 0.18–0.82 inspect the five regions; 0.82–1 exit/cable handoff. Divide the middle range into four continuous intervals so each of five choices gets a readable front pose. Scroll shifts the wall's yaw and camera target a little, not through dizzying full rotations. Direct buttons, keyboard arrows and touch selection target the same five stops.
+Recommended local phases: entry and rail reveal from 0 to 0.18; inspect the five regions from 0.18 to 0.82; exit and cable handoff from 0.82 to 1. Tracks remains at global progress 1.02 to 1.58. Timeline adds scroll after that endpoint while preserving the earlier absolute scroll distances. Divide the middle range into four continuous intervals so each of five choices gets a readable front pose. Scroll shifts the wall yaw and camera target a little, not through dizzying full rotations. Direct buttons, keyboard arrows and touch selection target the same five stops.
 
 Hover/focus/tap activates the specimen, not the entire site. Crystals separate a little along their local axes and settle; ring normals precess; knot amplitude breathes gently; cube faces hinge about their edges; galaxy arms make a continuous rotation while small particles move within those arms. Derive galaxy points from a seeded logarithmic/spiral distribution with a dense center and controlled arm scatter, not five opaque planet spheres. Instance repeated pieces; one small Points buffer is enough for the galaxy.
 
@@ -235,11 +239,11 @@ Selecting a region keeps its text upright and still. The other regions remain pa
 
 ### Distinct threshold
 
-Use a side-entering web/mesh curtain aligned to the wall's curvature. It stretches as the conduit crosses it, opens locally around the pipe, then settles behind the wall. This is a proposed Tracks threshold using the shared membrane machinery. It must not reuse the full About ring tunnel or become another independent loading screen.
+Use a side-entering web/mesh curtain aligned to the wall's curvature. It stretches as the conduit crosses it, opens locally around the pipe, then settles behind the wall. The current threshold is a curved wireframe mesh behind the gallery, with a fixed local aperture around the cable crossing; it fades as the conduit enters. It does not reuse the full About ring tunnel or become another independent loading screen.
 
 ## 11. Timeline: rollers, live time and the tesseract
 
-**Planned, not implemented.** Reference: [Timeline/clock](storyboard/05-timeline-clock.png). Build one grounded machine: three chrome calendar drums share an axle; an analog clock sits at the end; a thin projected tesseract occupies the background volume.
+Reference: [Timeline/clock](storyboard/05-timeline-clock.png). Implemented in `src/scene/Timeline.ts`, `src/motion/choreography.ts`, `src/content/event.ts` and the Timeline UI in `src/App.tsx`. This is one grounded machine: three chrome calendar drums share an axle; a thick, inspectable analog clock sits at the end; a thin projected tesseract occupies the background volume. Geometry has front and rear clock details, a gear train, frame depth, feet and both conduit ports. Shared drag/orbit, pan, pinch/modified-wheel zoom, keyboard, reset and Pause controls apply to it; inspection offsets remain additive to the scroll camera.
 
 ### Calendar rollers follow milestones
 
@@ -247,13 +251,13 @@ Use cylinders with controlled normals/UVs and shared torus end rings. Generate a
 
 Represent each milestone as typed content with `id`, `label`, `dateLabel`, `at: string | null` and `status`. Null timestamps display Date/time to be announced. The three drums can show start day, end day and month/year for the event; for earlier milestones, all three derive their labels from the selected milestone rather than hardcoding the event date into every state.
 
-Recommended local phases: 0–0.18 axle/face reveal; 0.18–0.82 scroll-select milestones; 0.82–1 exit. Interpolate to unwrapped angular targets to avoid long reverse spins around a 2π boundary. Reverse scroll rolls back through the same labels. Direct HTML milestone selection maps to that milestone's readable progress, not an unrelated time animation.
+Timeline occupies global progress 1.58 to 2.14. Local phases: 0–0.18 axle/face reveal; 0.18–0.82 scroll-select six typed milestones; 0.82–1 exit cable. Readable stops are evenly spaced from local 0.18 through 0.82. Scroll rotates all three drums through the same deterministic target; reverse scroll restores the prior labels. Direct HTML milestone buttons and arrow keys navigate to those same stops. The camera follows the Tracks outlet into the Timeline inlet, focuses the rollers/clock, then follows the outlet cable toward the planned printer. The previous Tracks camera eases onto its outlet during the last 18% to keep the axle connection in frame.
 
 ### The live clock is independent
 
-Drive analog hour/minute/second angles from actual time, not from scroll or accumulated frame counts. Render digital remaining days/hours/minutes/seconds in HTML. Update the text once per second; optionally interpolate the second hand smoothly on active frames. Use explicit timezone-aware timestamps such as an organiser-confirmed ISO string with `+05:30`, and label displayed local time as Asia/Kolkata.
+Drive analog hour/minute/second angles from actual time in Asia/Kolkata, not from scroll or accumulated frame counts. Render digital remaining days/hours/minutes/seconds in HTML and update the local clock/countdown once per second, including after a hidden tab returns. Use explicit timezone-aware timestamps such as an organiser-confirmed ISO string with `+05:30`.
 
-Do not invent a midnight start just to make a countdown run. When the next deadline has no confirmed exact time, show the pending state. A demonstration clock/countdown must say Illustrative. Recompute after tab visibility changes; never allow a paused tab to make real countdown time drift. Clamp expired countdowns at zero and move to the next confirmed milestone according to data, not an arbitrary animation timer.
+Do not invent a midnight start just to make a countdown run. The hackathon start date is confirmed as 9 January 2027, but its exact time is not; `eventStartAt` remains `null`, so the live page shows “Start time pending” rather than a false countdown. `countdownTo()` handles pending/invalid, counting and started states, clamps expired values at zero, and can use an organiser-confirmed timestamp when supplied. The start and other milestone timestamps remain pending until confirmed. No illustrative countdown is shown.
 
 ### Tesseract construction
 
@@ -263,7 +267,7 @@ The tesseract reacts subtly to scroll compression and pointer offsets. Do not mo
 
 ### Transition into and out of time
 
-At entry, the cyan cable narrows/compresses into the roller axle and a low-opacity horizontal surface washes out of focus, then resolves into the drum faces. Use local opacity/edge-softness or a cheap shader dissolve, not full-page blur of readable HTML. Shift cyan to coral/pink across the approach. On exit the cable leaves the other axle fitting and the background lattice resolves into a few calm parallel paths toward the printer.
+At entry, the cyan cable narrows into the roller axle; the real cable joins align at the shared port, and the machine scales into its reading pose. Pink edge light and the projected lattice resolve with the drums. Keep HTML sharp. On exit the cable leaves the opposite axle fitting and camera follows it toward the still-planned printer; Registration geometry is not part of this implementation.
 
 ## 12. Registration: flexible form, ink reservoir and receipt
 
@@ -295,13 +299,25 @@ Use mint/teal accents with small amber roller lights. At entry, the thread flatt
 
 ## 13. Contact: terminate the signal
 
-**Planned, not implemented.** Reference: [Contact sculpture](storyboard/07-contact.png). Build a low chrome plinth attached to the incoming pipe, a supported central glass/glowing hub and an interwoven silver ribbon loop around it. Three thin blue signal arcs rise from the hub. This is a visible end to the factory, not another floating-card gallery.
+Implemented in `src/scene/Continuation.ts`, `src/scene/WorkshopParts.ts`, `src/scene/RideCards.ts`, `src/motion/workshop.ts` and `src/features/{Submission,Faq,Contact}.tsx`, together with Submission and FAQ, as described in [13.1](#131-the-second-conduit-submission-faq-and-contact). Reference: [Contact sculpture](storyboard/07-contact.png). Build a low chrome plinth attached to the incoming pipe, a supported central glass/glowing hub and an interwoven silver ribbon loop around it. Three thin blue signal arcs rise from the hub. This is a visible end to the factory, not another floating-card gallery.
 
 Use lathed/stacked cylinders for the plinth, a closed ribbon/tube curve for the loop and a single restrained transparent sphere for the hub. Animate the loop with very slow precession. Signal arcs travel outward with smooth spatial falloff; stagger their phase so the entire light does not blink on/off together. Pointer input gives a small damped tilt; a keyboard focus response can provide the same local emphasis without requiring a mouse.
 
 During entry the mint conduit curves into the plinth and changes to blue; a few line segments resolve into the loop's final contour. Keep the previous device in peripheral distance until this loop is established. End with a grounded resting pose, not a sudden camera cut or infinite extension of the wire.
 
 Display confirmed organiser names, email, venue and brochure actions as ordinary HTML. Verify contacts from the actual supplied brochure/organisers before publishing; generated-image lettering is not a data source. Mail links must be real `mailto:` actions. Contact reuses the existing brochure dialog instead of loading a second PDF subsystem. Reduced motion retains the sculpture silhouette and every contact action.
+
+### 13.1 The second conduit: Submission, FAQ and Contact
+
+A second conduit, built like the first (chrome tube, additive signal sleeve, collars, travelling sparks), leaves Registration's outgoing socket and falls vertically down a shaft. It spirals 1.25 turns around each of three stations, leaves through each pedestal and ends in the Contact plinth. The camera rides it at the prize shot's distance and height relation, so the stations read at the same size as the earlier sculptures. The stations are placed from `SECTION_ANCHORS.registration` (2.8 right, 0.9 down and 1.5 forward of it on landscape screens), and the first leg starts from Registration's live camera shot, so moving Registration moves the whole continuation with it.
+
+Scroll: `.journey-split` sits at 912svh, where Registration's range ends, so every earlier scroll distance is unchanged. A second ScrollTrigger drives `after` (0..1) over the next 600svh. `afterChapter(after)` returns `travel` (0 Registration, 1 Submission, 2 FAQ, 3 Contact), each stop's `dwell` and the closing `finale`; stops are Submission 0.18, FAQ 0.44 to 0.64, Contact 0.9. No stretch of scroll is idle: between stops the camera travels while a comet head draws the conduit ahead of it; within a stop the camera circles the station and the station turns. A unit test enforces this.
+
+- **Submission (the Uplink forge).** The first step is a demo “Sign in with Google” for the team lead: the button, account chooser and signed-in card mirror Google's flow, but no Google service is contacted and the name and email stay in page state. The forge assembles on arrival (gyros drop in, arms close, the capsule settles). Valid form completion fills the capsule and docks shards onto its crystal; the chosen track tints the core. Four step plates ride the spiral; the current step swings to the front. Transmit is a local demo: it launches the capsule and shows a receipt. Nothing is uploaded and no registration or payment service is called.
+- **FAQ (the Oracle).** Every question is a glass card riding the spiral; scroll brings each to the front beside its readable HTML answer, and a beam joins the core to it. Search, categories, arrows and the pager target the same stops. These cards deliberately echo the About cards at the request of the section owner; they ride the conduit itself rather than a separate orbit.
+- **Contact (the signal loop).** The conduit ends in the plinth. Email, both organisers and the venue circulate the loop as small tags; the readable details, `mailto:` action and the existing brochure dialog stay in HTML. The finale pulls the camera up and back to show the whole second conduit while a signal runs back up it.
+
+Reduced motion shows every station in its finished pose with the conduit fully drawn. Without WebGL the three sections fall into page flow.
 
 ## 14. Shared transitions: different thresholds, one journey
 
@@ -315,9 +331,10 @@ Use this pattern for new boundaries:
 | Facts → Brochure | Helix erodes into particles; thinner wire is drawn; book unfolds at its mount. | Glass world recedes, paragraph is readable, wire never jumps. |
 | Brochure → Prizes | Gold links assemble as the book closes. A brief blur and pink-to-gold lighting sweep lead into the stand, which builds after 0.932. | Book completes its exit; cable meets prize fitting; particles cease before coin field. |
 | Prizes → Tracks, planned | Coin field bends/settles back to the prize volume; curved web opens around the wall inlet. | Conduit and two grounded mechanisms; no coins copied into every later section. |
-| Tracks → Timeline, planned | Gallery rail feeds axle; a soft local defocus resolves into calendar faces. | Pipe tangent, camera travel and cyan-to-coral color interpolation. |
+| Tracks → Timeline | Gallery outlet feeds the roller axle; the frame resolves around the rollers and clock. | Matched cable ports, eased exit camera, scroll state and cyan-to-coral color interpolation. |
 | Timeline → Registration, planned | Axle outlet flows into tube; lattice resolves and flexible sheet unfurls. | Actual tube connection, no blackout, calm color shift to mint. |
-| Registration → Contact, planned | Outgoing tube carries the signal; line segments resolve into the final loop. | Printer result/state stays valid, conduit ends in visible plinth. |
+| Registration → Submission | The printer's outgoing socket feeds a second conduit; a comet head draws it down the shaft and the mint shifts to violet and teal. | Registration result stays valid; the camera rides the wire with no cut. |
+| Submission → FAQ → Contact | The conduit leaves each pedestal and spirals around the next station; the finale pulls back along it. | One wire throughout, ending in the Contact plinth. |
 
 Do not apply every possible effect at every boundary. Use one primary transition per boundary plus the common pipe movement. Pixelation can use deterministic cell hashes and a progress threshold; web deformation uses a low-resolution membrane and a masked local opening; erosion uses seeded surface samples. Do not use nondeterministic randomness on each frame or swap to a screenshot for the transition.
 

@@ -6,6 +6,9 @@ import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { floatingCoins } from "./Coins";
+import { continuation } from "./Continuation";
+import { afterChapter, faqPhase } from "../motion/workshop";
+import type { WorkshopModel } from "../motion/workshop";
 import { magicField, weaveEntrance, umbilical, helixBreakup } from "./Magic";
 import {
   attachSceneInput,
@@ -17,8 +20,10 @@ import type { ViewInput } from "./SceneInput";
 import { createPendulums, stepPendulums } from "../motion/pendulums";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
+  SECTION_ANCHORS,
   chapter,
   helixTravel,
+  journeyMint,
   journeyWarmth,
   prizeArrival,
   pathReveal,
@@ -26,6 +31,9 @@ import {
   orbitPose,
   smooth,
   spring,
+  trackProgress,
+  timelineProgress,
+  registrationProgress,
 } from "../motion/choreography";
 import {
   createCard,
@@ -41,22 +49,157 @@ import {
   sculptureDust,
   prizeMechanism,
 } from "./FactoryParts";
+import { createTracks, updateTracks } from "./Tracks";
+import { createTimeline, updateTimeline } from "./Timeline";
+import { createRegistration, updateRegistration } from "./Registration";
+import { milestones } from "../content/event";
+import type {
+  RegistrationRecord,
+  RegistrationWorkflowStatus,
+} from "../content/registration";
+
+const cssEpsilon = (value: number) => (Math.abs(value) < 1e-10 ? 0 : value);
+
+function getCameraCSSMatrix(matrix: T.Matrix4): string {
+  const e = matrix.elements;
+  return `matrix3d(${cssEpsilon(e[0])},${cssEpsilon(-e[1])},${cssEpsilon(e[2])},${cssEpsilon(e[3])},${cssEpsilon(e[4])},${cssEpsilon(-e[5])},${cssEpsilon(e[6])},${cssEpsilon(e[7])},${cssEpsilon(e[8])},${cssEpsilon(-e[9])},${cssEpsilon(e[10])},${cssEpsilon(e[11])},${cssEpsilon(e[12])},${cssEpsilon(-e[13])},${cssEpsilon(e[14])},${cssEpsilon(e[15])})`;
+}
+
+function getObjectCSSMatrix(matrix: T.Matrix4): string {
+  const e = matrix.elements;
+  return `matrix3d(${cssEpsilon(e[0])},${cssEpsilon(e[1])},${cssEpsilon(e[2])},${cssEpsilon(e[3])},${cssEpsilon(-e[4])},${cssEpsilon(-e[5])},${cssEpsilon(-e[6])},${cssEpsilon(-e[7])},${cssEpsilon(e[8])},${cssEpsilon(e[9])},${cssEpsilon(e[10])},${cssEpsilon(e[11])},${cssEpsilon(e[12])},${cssEpsilon(e[13])},${cssEpsilon(e[14])},${cssEpsilon(e[15])})`;
+}
+
+function createBridgeConduit(
+  f: ReturnType<typeof materials>,
+  startHex: string,
+  endHex: string,
+) {
+  const root = new T.Group();
+  const curve = new T.CatmullRomCurve3([
+    new T.Vector3(0, 0, 0),
+    new T.Vector3(1, 0, 0),
+    new T.Vector3(2, 0, 0),
+    new T.Vector3(3, 0, 0),
+  ]);
+  const segments = 128;
+  const chromeMat = f.chrome.clone();
+  chromeMat.transparent = true;
+  const tube = new T.Mesh(
+    new T.TubeGeometry(curve, segments, 0.058, 8, false),
+    chromeMat,
+  );
+  const coreMat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: {
+      time: { value: 0 },
+      opacity: { value: 1 },
+      cStart: { value: new T.Color(startHex) },
+      cEnd: { value: new T.Color(endHex) },
+    },
+    vertexShader:
+      "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:
+      "varying vec2 vUv;uniform float time,opacity;uniform vec3 cStart,cEnd;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),8.);float pulse=0.72+0.28*sin(vUv.x*26.-time*3.6);vec3 midTint=vec3(0.68,0.45,1.0);vec3 c=vUv.x<0.5?mix(cStart,midTint,smoothstep(0.08,0.5,vUv.x)):mix(midTint,cEnd,smoothstep(0.5,0.92,vUv.x));gl_FragColor=vec4(c*pulse,beam*0.9*opacity);}",
+  });
+  const core = new T.Mesh(
+    new T.TubeGeometry(curve, segments, 0.066, 8, false),
+    coreMat,
+  );
+  root.add(tube, core);
+  const collarMat = new T.MeshBasicMaterial({
+    color: endHex,
+    transparent: true,
+    opacity: 0.92,
+    toneMapped: false,
+  });
+  const metallicJointMat = f.chrome.clone();
+  const collars = Array.from({ length: 6 }, (_, i) => {
+    const group = new T.Group();
+    const u = (i + 0.45) / 6;
+    group.userData.u = u;
+    const sleeve = new T.Mesh(
+      new T.CylinderGeometry(0.088, 0.088, 0.22, 16),
+      metallicJointMat,
+    );
+    sleeve.rotation.x = Math.PI / 2;
+    const glowRing = new T.Mesh(
+      new T.TorusGeometry(0.098, 0.022, 8, 20),
+      collarMat,
+    );
+    group.add(sleeve, glowRing);
+    root.add(group);
+    return group;
+  });
+  let endpointSignature = "";
+  const setWaypoints = (waypoints: T.Vector3[]) => {
+    const sig = waypoints
+      .map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`)
+      .join("|");
+    if (sig === endpointSignature || waypoints.length < 2) return;
+    endpointSignature = sig;
+    curve.points = waypoints.map((p) => p.clone());
+    curve.curveType = "catmullrom";
+    curve.tension = 0.42;
+    curve.updateArcLengths();
+    tube.geometry.dispose();
+    tube.geometry = new T.TubeGeometry(curve, segments, 0.058, 8, false);
+    core.geometry.dispose();
+    core.geometry = new T.TubeGeometry(curve, segments, 0.066, 8, false);
+    collars.forEach((joint) => {
+      const u = joint.userData.u as number;
+      joint.position.copy(curve.getPointAt(u));
+      joint.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 0, 1),
+        curve.getTangentAt(u),
+      );
+    });
+  };
+  const setReveal = (amount: number, time: number) => {
+    const clamped = T.MathUtils.clamp(amount, 0, 1);
+    root.visible = clamped > 0.002;
+    if (!root.visible) return;
+    const count = Math.floor(clamped * segments) * 48;
+    tube.geometry.setDrawRange(0, count);
+    core.geometry.setDrawRange(0, count);
+    chromeMat.opacity = 1;
+    coreMat.uniforms.opacity.value = 1;
+    coreMat.uniforms.time.value = time;
+    collars.forEach((joint) => {
+      joint.visible = clamped >= (joint.userData.u as number);
+    });
+  };
+  setReveal(0, 0);
+  return { root, curve, setWaypoints, setReveal };
+}
 export interface MotionModel {
   progress: number;
+  scrollProgress: number;
+  /** Progress through the continuation after the prize (Submission, FAQ, Contact). */
+  after: number;
+  work: WorkshopModel;
   selected: number | null;
+  trackSelected: number | null;
   pointerX: number;
   pointerY: number;
   paused: boolean;
   reduced: boolean;
   visible: boolean;
   view: ViewInput;
+  regCompletion: number;
+  regTeamSize: number;
+  regWorkflow: RegistrationWorkflowStatus;
+  regRecord: RegistrationRecord | null;
 }
 interface Props {
   model: MutableRefObject<MotionModel>;
   onReady: () => void;
   onFact: (index: number) => void;
+  onTrack: (index: number) => void;
 }
-function Factory({ model, onReady, onFact }: Props) {
+function Factory({ model, onReady, onFact, onTrack }: Props) {
   const { gl, scene, camera, size, invalidate, setDpr } = useThree(),
     quality = useRef({
       low:
@@ -69,11 +212,15 @@ function Factory({ model, onReady, onFact }: Props) {
     time = useRef(0),
     previousProgress = useRef(0),
     bookMountKey = useRef(""),
+    carpetKey = useRef(""),
+    regDesiredSpan = useRef(5.15),
+    regDomWidth = useRef(475),
     scrollImpulse = useRef(0),
     ready = useRef(false),
     shadersReady = useRef(false),
     entrance = useRef(0),
     prizeLanded = useRef(false),
+    trackCamFocus = useRef(0),
     inspection = useRef(defaultView()),
     warm = useRef({ progress: -1, frames: 0 }),
     motion = useRef({
@@ -99,6 +246,12 @@ function Factory({ model, onReady, onFact }: Props) {
       gates = sectionGates(),
       floor = reflectiveFloor(),
       prize = prizeMechanism(f),
+      tracks = createTracks(f),
+      timeline = createTimeline(f, milestones),
+      registration = createRegistration(f, gl.domElement.clientWidth < 600),
+      prizeToTracks = createBridgeConduit(f, "#ffc13b", "#67f5ff"),
+      tracksToTimeline = createBridgeConduit(f, "#67f5ff", "#ff648f"),
+      timelineToRegistration = createBridgeConduit(f, "#ff648f", "#5ffad1"),
       pendulums = createPendulums(prize.colliders),
       magic = magicField(),
       coins = floatingCoins(
@@ -111,7 +264,8 @@ function Factory({ model, onReady, onFact }: Props) {
       weave = weaveEntrance(engine.root),
       breakup = helixBreakup(engine.spiral),
       intake = umbilical(f.chrome),
-      outlet = umbilical(f.chrome);
+      outlet = umbilical(f.chrome),
+      onward = continuation(f);
     dust.material.uniforms.path.value = thread.dustMat.uniforms.path.value;
     const primary = engine.spiral.children[0] as T.Mesh;
     const terminals = [
@@ -124,7 +278,14 @@ function Factory({ model, onReady, onFact }: Props) {
         point.add(new T.Vector3().fromBufferAttribute(attribute, i));
       return point.multiplyScalar(1 / 20);
     });
-    root.add(magic.root, coins.root, gates.root, intake.root, outlet.root);
+    root.add(
+      magic.root,
+      coins.root,
+      gates.root,
+      intake.root,
+      outlet.root,
+      onward.root,
+    );
     engine.root.add(weave.root);
     root.add(dust.root, engine.seed);
     root.add(
@@ -134,9 +295,18 @@ function Factory({ model, onReady, onFact }: Props) {
       floor.root,
       prize.root,
       ...cards.map((card) => card.root),
+      tracks.root,
+      timeline.root,
+      registration.root,
+      prizeToTracks.root,
+      tracksToTimeline.root,
+      timelineToRegistration.root,
     );
     // Only the fact cards need hit testing; background particles and coins use the global cursor.
-    const interactive = new Set<T.Object3D>(cards.map((card) => card.root));
+    const interactive = new Set<T.Object3D>([
+      ...cards.map((card) => card.root),
+      ...tracks.panels,
+    ]);
     const decorative = (object: T.Object3D) => {
       if (interactive.has(object)) return;
       object.raycast = () => {};
@@ -234,6 +404,13 @@ function Factory({ model, onReady, onFact }: Props) {
       breakup,
       intake,
       outlet,
+      tracks,
+      timeline,
+      registration,
+      prizeToTracks,
+      tracksToTimeline,
+      timelineToRegistration,
+      onward,
     };
   }, [gl, scene, camera]);
   useEffect(() => {
@@ -295,6 +472,7 @@ function Factory({ model, onReady, onFact }: Props) {
       parts.env.dispose();
       parts.floor.floor.getRenderTarget().dispose();
       parts.composer.dispose();
+      parts.onward.dispose();
 
       disposeTree(parts.root);
     };
@@ -306,12 +484,146 @@ function Factory({ model, onReady, onFact }: Props) {
     const portrait = size.width / size.height < 1,
       phone = size.width < 600,
       scale = phone ? 0.48 : portrait ? 0.65 : 0.88,
-      center = portrait ? 14 : 16.8;
+      center = portrait ? 14 : 16.8,
+      timelineScale = phone ? 0.56 : portrait ? 0.72 : 0.84,
+      regScale = phone ? 0.58 : portrait ? 0.72 : 0.9;
     parts.thread.setDestination(
       new T.Vector3(-4.95 * scale, 3.8 * scale, 0)
         .applyAxisAngle(new T.Vector3(0, 1, 0), -0.18)
         .add(new T.Vector3(center, -(phone ? 1.1 : 0.9), 0)),
     );
+
+    parts.prize.root.scale.setScalar(scale);
+    parts.prize.root.position.set(center, phone ? -1.1 : -0.9, 0);
+    parts.prize.root.rotation.y = -0.18;
+    parts.prize.root.updateMatrixWorld(true);
+    const prizeOut = parts.prize.root.localToWorld(
+      parts.prize.outletLocal.clone(),
+    );
+
+    parts.tracks.root.position.set(
+      SECTION_ANCHORS.tracks.x,
+      SECTION_ANCHORS.tracks.y,
+      SECTION_ANCHORS.tracks.z,
+    );
+    parts.tracks.root.rotation.y = 0;
+    parts.tracks.root.updateMatrixWorld(true);
+    const tracksIn = parts.tracks.root.localToWorld(parts.tracks.inlet.clone());
+    const tracksOut = parts.tracks.root.localToWorld(
+      parts.tracks.outlet.clone(),
+    );
+
+    parts.timeline.root.position.set(
+      SECTION_ANCHORS.timeline.x,
+      SECTION_ANCHORS.timeline.y,
+      SECTION_ANCHORS.timeline.z,
+    );
+    parts.timeline.machine.scale.setScalar(timelineScale);
+    parts.timeline.root.updateMatrixWorld(true);
+    const timelineIn = parts.timeline.machine.localToWorld(
+      parts.timeline.inlet.clone(),
+    );
+    const timelineOut = parts.timeline.machine.localToWorld(
+      parts.timeline.outlet.clone(),
+    );
+
+    parts.registration.root.position.set(
+      SECTION_ANCHORS.registration.x,
+      SECTION_ANCHORS.registration.y,
+      SECTION_ANCHORS.registration.z,
+    );
+    parts.registration.machine.scale.setScalar(regScale);
+    parts.registration.machine.rotation.y = 0;
+    parts.registration.root.updateMatrixWorld(true);
+    const regIn = parts.registration.machine.localToWorld(
+      parts.registration.getInletLocal(portrait),
+    );
+
+    // Monotonic descending diagonal 3D spline paths plunging deeper into (-Y, -Z)
+    parts.prizeToTracks.setWaypoints([
+      prizeOut,
+      prizeOut.clone().add(new T.Vector3(1.8, -0.55, -2.2)),
+      prizeOut
+        .clone()
+        .lerp(tracksIn, 0.42)
+        .add(new T.Vector3(-0.3, -1.35, -0.8)),
+      prizeOut
+        .clone()
+        .lerp(tracksIn, 0.74)
+        .add(new T.Vector3(0.4, -1.65, -2.2)),
+      tracksIn.clone().add(new T.Vector3(-1.6, -0.75, 1.1)),
+      tracksIn,
+    ]);
+    parts.tracksToTimeline.setWaypoints([
+      tracksOut,
+      tracksOut.clone().add(new T.Vector3(2.2, -0.85, -2.6)),
+      tracksOut
+        .clone()
+        .lerp(timelineIn, 0.38)
+        .add(new T.Vector3(-0.4, -1.6, 1.2)),
+      tracksOut
+        .clone()
+        .lerp(timelineIn, 0.72)
+        .add(new T.Vector3(0.5, -2.0, -2.2)),
+      timelineIn.clone().add(new T.Vector3(-2.4, -1.05, 1.3)),
+      timelineIn,
+    ]);
+    parts.timelineToRegistration.setWaypoints(
+      portrait
+        ? [
+            timelineOut,
+            timelineOut.clone().add(new T.Vector3(1.0, -1.0, -2.5)),
+            timelineOut
+              .clone()
+              .lerp(regIn, 0.36)
+              .add(new T.Vector3(-0.6, -1.5, -1.0)),
+            timelineOut
+              .clone()
+              .lerp(regIn, 0.72)
+              .add(new T.Vector3(-2.35, -0.95, 0.45)),
+            regIn.clone().add(new T.Vector3(-1.15, -0.45, 0.45)),
+            regIn.clone().add(new T.Vector3(0.08, 0, 0)),
+          ]
+        : [
+            timelineOut,
+            timelineOut.clone().add(new T.Vector3(1.4, -1.2, -3.2)),
+            timelineOut
+              .clone()
+              .lerp(regIn, 0.38)
+              .add(new T.Vector3(-0.2, -1.65, -1.2)),
+            timelineOut
+              .clone()
+              .lerp(regIn, 0.72)
+              .add(new T.Vector3(-0.4, -1.35, 0.4)),
+            regIn.clone().add(new T.Vector3(-1.4, -0.45, 0.6)),
+            regIn.clone().add(new T.Vector3(0.08, 0, 0)),
+          ],
+    );
+
+    // The second conduit leaves Registration's outgoing socket and drops down the shaft
+    // to Submission, FAQ and Contact. Stations keep the prize shot's scale and framing.
+    parts.registration.machine.updateMatrixWorld(true);
+    const regOut = parts.registration.machine.localToWorld(
+      parts.registration.outlet.clone(),
+    );
+    // Stations hang below Registration at the same offsets wherever its anchor sits.
+    const regAnchor = SECTION_ANCHORS.registration,
+      regScaleOnward = phone ? 0.58 : portrait ? 0.72 : 0.9;
+    parts.onward.layout({
+      start: regOut,
+      x: regAnchor.x + (portrait ? (phone ? 2.5 : 2.3) * regScaleOnward : 2.8),
+      y: regAnchor.y + (phone ? -1.1 : -0.9),
+      z: regAnchor.z + 1.5,
+      scale: phone ? 0.48 : portrait ? 0.65 : 0.88,
+      relation: {
+        toStation: portrait ? 0 : -2.8,
+        aimHeight: phone ? 0.85 : 1.1,
+        eyeHeight: phone ? 2.4 : 2.2,
+        distance: 14.5,
+      },
+      portrait,
+      phone,
+    });
     invalidate();
   }, [parts, size, gl, invalidate]);
   useEffect(
@@ -319,9 +631,66 @@ function Factory({ model, onReady, onFact }: Props) {
     [gl, model, invalidate],
   );
   useEffect(() => {
+    const raycaster = new T.Raycaster();
+    const pointer = new T.Vector2();
+    const pick = (event: MouseEvent | PointerEvent) => {
+      if (!parts.tracks.root.visible) return -1;
+      const rect = gl.domElement.getBoundingClientRect();
+      pointer.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(parts.tracks.panels, true)[0];
+      return hit
+        ? parts.tracks.panels.findIndex(
+            (panel) => panel.getObjectById(hit.object.id) !== undefined,
+          )
+        : -1;
+    };
+    const move = (event: PointerEvent) => {
+      const index = pick(event);
+      if (index >= 0 && model.current.trackSelected !== index) {
+        model.current.trackSelected = index;
+        invalidate();
+      }
+    };
+    const click = (event: MouseEvent) => {
+      const index = pick(event);
+      if (index >= 0) {
+        model.current.trackSelected = index;
+        onTrack(index);
+        invalidate();
+      }
+    };
+    const leave = () => {
+      model.current.trackSelected = null;
+      invalidate();
+    };
+    gl.domElement.addEventListener("pointermove", move, { passive: true });
+    gl.domElement.addEventListener("click", click);
+    gl.domElement.addEventListener("pointerleave", leave, { passive: true });
+    return () => {
+      gl.domElement.removeEventListener("pointermove", move);
+      gl.domElement.removeEventListener("click", click);
+      gl.domElement.removeEventListener("pointerleave", leave);
+    };
+  }, [parts, gl, camera, model, onTrack, invalidate]);
+  useEffect(() => {
     const wake = () => invalidate();
     window.addEventListener("scene-invalidate", wake);
     return () => window.removeEventListener("scene-invalidate", wake);
+  }, [invalidate]);
+  useEffect(() => {
+    const tick = () => {
+      if (!document.hidden) invalidate();
+    };
+    const interval = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [invalidate]);
   useFrame((state, rawDt) => {
     const m = model.current,
@@ -353,7 +722,8 @@ function Factory({ model, onReady, onFact }: Props) {
       setDpr(0.85);
       parts.composer.setPixelRatio(0.85);
     }
-    parts.floor.floor.visible = !quality.current.low;
+    parts.floor.root.visible = p < 1.03;
+    parts.floor.floor.visible = p < 1.03 && !quality.current.low;
     parts.magic.root.geometry.setDrawRange(
       0,
       quality.current.low ? 1000 : 1800,
@@ -383,13 +753,20 @@ function Factory({ model, onReady, onFact }: Props) {
     motion.current.vx = pointerX.velocity;
     motion.current.y = pointerY.position;
     motion.current.vy = pointerY.velocity;
-    const gather = smooth(0.09, 0.25, p),
+    const trackLocal = trackProgress(p),
+      timelineLocal = timelineProgress(p),
+      regLocal = registrationProgress(p),
+      gather = smooth(0.09, 0.25, p),
       station = smooth(0.838, 0.891, p) * (1 - smooth(0.904, 0.945, p)),
       travel = 0.65 * smooth(0.838, 0.891, p) + 0.35 * smooth(0.904, 0.945, p),
       warmth = journeyWarmth(p),
+      mint = journeyMint(p),
       ride = helixTravel(p),
       scale = phone ? 0.64 : portrait ? 0.86 : 1;
     const { engine, thread, cards, dust, prize } = parts;
+    const onward = afterChapter(m.after),
+      cool = smooth(0.05, 0.9, onward.travel),
+      ambientWarmth = warmth * (1 - cool);
     if (m.reduced || m.paused || p > 0.035) entrance.current = 2.4;
     else if (ready.current && shadersReady.current)
       entrance.current = Math.min(2.4, entrance.current + dt);
@@ -491,7 +868,9 @@ function Factory({ model, onReady, onFact }: Props) {
     parts.intake.root.visible = true;
     parts.outlet.root.visible = true;
 
-    parts.magic.root.visible = p < 0.925;
+    parts.magic.root.visible = p < 0.925 || onward.travel > 0.02;
+    // The second conduit hangs off Registration; skip drawing it earlier on.
+    parts.onward.root.visible = p > 2 || onward.travel > 0;
     parts.stars.visible = p < 0.925;
     parts.magic.material.uniforms.time.value = t;
     parts.magic.material.uniforms.progress.value = p;
@@ -500,7 +879,7 @@ function Factory({ model, onReady, onFact }: Props) {
       motion.current.x,
       -motion.current.y,
     );
-    parts.magic.material.uniforms.warmth.value = warmth;
+    parts.magic.material.uniforms.warmth.value = ambientWarmth;
     parts.magic.material.uniforms.readingEdge.value = phone
       ? 0.95
       : portrait
@@ -669,13 +1048,56 @@ function Factory({ model, onReady, onFact }: Props) {
     });
     const standBuild = smooth(0.932, 0.947, p);
     gl.domElement.dataset.standBuild = standBuild.toFixed(3);
-    prize.root.visible = standBuild > 0;
+    prize.root.visible = standBuild > 0 && p < 1.15;
     const prizeScale = phone ? 0.48 : portrait ? 0.65 : 0.88;
     prize.root.scale.set(
       prizeScale,
       prizeScale * (m.reduced ? 1 : standBuild),
       prizeScale,
     );
+    updateTracks(
+      parts.tracks,
+      trackLocal,
+      p,
+      m.trackSelected ?? -1,
+      t,
+      dt,
+      m.reduced || m.paused,
+    );
+    updateTimeline(
+      parts.timeline,
+      timelineLocal,
+      p,
+      t,
+      Date.now(),
+      m.reduced || m.paused,
+      phone ? 0.56 : portrait ? 0.72 : 0.84,
+    );
+    updateRegistration(
+      parts.registration,
+      regLocal,
+      p,
+      t,
+      dt,
+      m.reduced || m.paused,
+      phone ? 0.58 : portrait ? 0.72 : 0.9,
+      {
+        completion: m.regCompletion,
+        teamSize: m.regTeamSize,
+        desiredSpan: regDesiredSpan.current,
+        domWidthPx: regDomWidth.current,
+        portrait,
+        workflow: m.regWorkflow,
+        record: m.regRecord,
+      },
+      gl.getPixelRatio(),
+    );
+    // Registration hands over to the conduit; once the camera is past it, stop drawing it.
+    if (onward.travel > 1.3) parts.registration.root.visible = false;
+    parts.prizeToTracks.setReveal(smooth(0.995, 1.115, p), t);
+    parts.tracksToTimeline.setReveal(smooth(1.5, 1.65, p), t);
+    parts.timelineToRegistration.setReveal(smooth(2.015, 2.22, p), t);
+
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
     prize.root.rotation.y = -0.18;
@@ -749,9 +1171,11 @@ function Factory({ model, onReady, onFact }: Props) {
     gl.domElement.dataset.shadersReady = String(shadersReady.current);
     gl.domElement.dataset.collisions = String(parts.pendulums.collisions);
     parts.background.material.uniforms.time.value = t;
-    parts.background.material.uniforms.warmth.value = warmth;
+    parts.background.material.uniforms.warmth.value = ambientWarmth;
+    parts.background.material.uniforms.mint.value = mint * (1 - cool);
     parts.floor.mist.uniforms.time.value = t;
     parts.floor.mist.uniforms.warmth.value = warmth;
+    parts.floor.mist.uniforms.mint.value = mint;
     // Scroll samples the very same arc-length-parameterized curve used by the wire.
     const anchor = thread.pointAt(travel),
       start = thread.curve.getPointAt(0),
@@ -783,10 +1207,209 @@ function Factory({ model, onReady, onFact }: Props) {
     const offset = anchor.clone().sub(aim).multiplyScalar(station);
     camera.position.add(offset);
     aim.add(offset);
+
+    // Unified continuous camera path from Prizes -> Tracks -> Time Engine
+    if (p > 0.995) {
+      const bay = Math.max(
+        0,
+        Math.min(
+          4,
+          m.trackSelected ?? Math.round(((trackLocal - 0.18) / 0.64) * 4),
+        ),
+      );
+      trackCamFocus.current = m.reduced
+        ? bay
+        : T.MathUtils.lerp(trackCamFocus.current, bay, 1 - Math.exp(-7 * dt));
+      const focusBay = trackCamFocus.current;
+
+      const tAnchor = SECTION_ANCHORS.tracks;
+      const eAnchor = SECTION_ANCHORS.timeline;
+      const rAnchor = SECTION_ANCHORS.registration;
+
+      // Tracks resting camera & aim relative to descending Tracks anchor
+      const tracksCamPos = portrait
+        ? new T.Vector3(
+            tAnchor.x + (focusBay - 2) * 1.1,
+            tAnchor.y + (phone ? 0.35 : 0.25),
+            tAnchor.z +
+              (phone ? (m.trackSelected !== null ? 26.0 : 29.0) : 26.0),
+          )
+        : new T.Vector3(
+            tAnchor.x - 3.8 + (focusBay - 2) * 0.55,
+            tAnchor.y + 0.35,
+            tAnchor.z + (m.trackSelected !== null ? 19.5 : 21.1),
+          );
+      const tracksAim = portrait
+        ? new T.Vector3(
+            tAnchor.x + (focusBay - 2) * 1.1,
+            tAnchor.y - 0.15,
+            tAnchor.z + 1.6,
+          )
+        : new T.Vector3(
+            tAnchor.x - 3.6 + (focusBay - 2) * 0.65,
+            tAnchor.y + 0.05,
+            tAnchor.z + 1.6,
+          );
+
+      // Time Engine resting camera & aim relative to descending Timeline anchor
+      const timelineScale = phone ? 0.56 : portrait ? 0.72 : 0.84;
+      const aspect = size.width / Math.max(1, size.height);
+      const desktopTimeZ = aspect < 1.5 ? 27.3 : 25.3;
+      const timelineCamPos = portrait
+        ? new T.Vector3(
+            eAnchor.x + 0.95 * timelineScale,
+            eAnchor.y + (phone ? 0.45 : 0.4),
+            eAnchor.z + (phone ? 29.5 : 25.3),
+          )
+        : new T.Vector3(
+            eAnchor.x - 5.0,
+            eAnchor.y + 0.55,
+            eAnchor.z + desktopTimeZ,
+          );
+      const timelineAim = portrait
+        ? new T.Vector3(
+            eAnchor.x + 0.95 * timelineScale,
+            eAnchor.y,
+            eAnchor.z + 0.3,
+          )
+        : new T.Vector3(eAnchor.x - 4.65, eAnchor.y + 0.05, eAnchor.z + 0.3);
+
+      const tPrizeToTracks = smooth(0.995, 1.115, p);
+      const tTracksToTime = smooth(1.5, 1.66, p);
+      const tTimeToReg = smooth(2.02, 2.28, p);
+
+      const regScale = phone ? 0.58 : portrait ? 0.72 : 0.9;
+      let regCamPos: T.Vector3;
+      let regAim: T.Vector3;
+      if (portrait) {
+        const fovRad = T.MathUtils.degToRad(
+          (camera as T.PerspectiveCamera).fov || 39,
+        );
+        const regDist = Math.max(
+          12.0,
+          (7.8 * regScale) /
+            (0.88 * 2 * Math.tan(fovRad * 0.5) * Math.max(0.35, aspect)),
+        );
+        const portraitPxPerWorld = (size.width * 0.88) / (7.8 * regScale);
+        const stageEl = gl.domElement.closest(".stage");
+        const overlayEl = stageEl?.querySelector<HTMLElement>(
+          ".registration-mobile-overlay",
+        );
+        const headingEl = overlayEl?.querySelector<HTMLElement>(
+          ".registration-heading",
+        );
+        const headingHeight = headingEl ? headingEl.offsetHeight + 16 : 96;
+        const carpetTopViewportPx = (phone ? 68 : 76) + headingHeight + 24;
+        const offsetAboveCenterPx = size.height * 0.5 - carpetTopViewportPx;
+        const topRollerWorldY = rAnchor.y + (1.95 + 2.38) * regScale;
+        const scrollPx = overlayEl ? overlayEl.scrollTop : 0;
+        const regAimY =
+          topRollerWorldY -
+          (offsetAboveCenterPx + scrollPx) / Math.max(10, portraitPxPerWorld);
+        regCamPos = new T.Vector3(
+          rAnchor.x,
+          regAimY + 0.12,
+          rAnchor.z + regDist,
+        );
+        regAim = new T.Vector3(rAnchor.x, regAimY, rAnchor.z + 0.25);
+      } else {
+        regCamPos = new T.Vector3(
+          rAnchor.x - 1.25,
+          rAnchor.y + 0.35,
+          rAnchor.z + (aspect < 1.5 ? 21.0 : 19.2),
+        );
+        regAim = new T.Vector3(
+          rAnchor.x - 1.05,
+          rAnchor.y - 0.65,
+          rAnchor.z + 1.6,
+        );
+      }
+
+      if (tTracksToTime <= 0.001) {
+        // Prizes -> Tracks descending diagonal bridge transition
+        const bridgePt = parts.prizeToTracks.curve.getPointAt(tPrizeToTracks);
+        const arc = Math.sin(tPrizeToTracks * Math.PI);
+        camera.position.lerp(tracksCamPos, tPrizeToTracks);
+        camera.position.y += arc * 0.65;
+        camera.position.z += arc * 1.6;
+        aim.lerp(tracksAim, tPrizeToTracks);
+        aim.x = mix(aim.x, bridgePt.x, arc * 0.2);
+        aim.y = mix(aim.y, bridgePt.y, arc * 0.2);
+        aim.z = mix(aim.z, bridgePt.z, arc * 0.16);
+      } else if (tTimeToReg <= 0.001) {
+        // Tracks -> Time Engine descending diagonal bridge transition
+        const bridgePt = parts.tracksToTimeline.curve.getPointAt(tTracksToTime);
+        const arc = Math.sin(tTracksToTime * Math.PI);
+        camera.position.copy(tracksCamPos).lerp(timelineCamPos, tTracksToTime);
+        camera.position.y += arc * 0.75;
+        camera.position.z += arc * 1.8;
+        aim.copy(tracksAim).lerp(timelineAim, tTracksToTime);
+        aim.x = mix(aim.x, bridgePt.x, arc * 0.18);
+        aim.y = mix(aim.y, bridgePt.y, arc * 0.18);
+        aim.z = mix(aim.z, bridgePt.z, arc * 0.16);
+      } else {
+        // Time Engine -> Registration descending diagonal bridge handoff
+        const bridgePt =
+          parts.timelineToRegistration.curve.getPointAt(tTimeToReg);
+        const arc = Math.sin(tTimeToReg * Math.PI);
+        camera.position.copy(timelineCamPos).lerp(regCamPos, tTimeToReg);
+        camera.position.y += arc * 0.75;
+        camera.position.z += arc * 1.8;
+        aim.copy(timelineAim).lerp(regAim, tTimeToReg);
+        aim.x = mix(aim.x, bridgePt.x, arc * 0.18);
+        aim.y = mix(aim.y, bridgePt.y, arc * 0.18);
+        aim.z = mix(aim.z, bridgePt.z, arc * 0.16);
+      }
+      if (timelineLocal > 0)
+        gl.domElement.dataset.timeFocus = timelineLocal.toFixed(3);
+      if (p > 2.01) {
+        gl.domElement.dataset.regFeed =
+          parts.registration.state.smoothedFeed.toFixed(3);
+        gl.domElement.dataset.regFill =
+          parts.registration.state.smoothedFill.toFixed(3);
+        gl.domElement.dataset.regUnroll =
+          parts.registration.state.smoothedUnroll.toFixed(3);
+      }
+      if (
+        Math.abs(trackCamFocus.current - bay) > 0.002 ||
+        m.regWorkflow === "validating" ||
+        m.regWorkflow === "printing" ||
+        (p > 2.01 &&
+          (Math.abs(
+            parts.registration.state.smoothedFeed -
+              (m.regWorkflow === "ready" ? 1 : 0.14),
+          ) > 0.004 ||
+            Math.abs(
+              parts.registration.state.smoothedDrop - regDesiredSpan.current,
+            ) > 0.008))
+      ) {
+        settling = true;
+      }
+    }
+    // After Registration the camera keeps riding a wire: the conduit to the stations.
+    if (onward.travel > 0)
+      parts.onward.cameraAt(
+        onward.travel,
+        onward.dwell,
+        onward.finale,
+        m.reduced,
+        camera.position,
+        aim,
+      );
+    const activeView =
+      c.registration > 0.35
+        ? {
+            ...m.view,
+            zoom: T.MathUtils.clamp(m.view.zoom, 0.78, 1.32),
+            panX: T.MathUtils.clamp(m.view.panX, -2.2, 2.2),
+            panY: T.MathUtils.clamp(m.view.panY, -1.4, 1.4),
+          }
+        : m.view;
+
     const inspecting = applyInspection(
       camera,
       aim,
-      m.view,
+      activeView,
       inspection.current,
       dt,
       m.reduced,
@@ -860,6 +1483,112 @@ function Factory({ model, onReady, onFact }: Props) {
         }
       }
     }
+    // Attach DOM registration form directly onto carpetSurfaceAnchor in 3D via exact Three.js CSS3D projection
+    if (p > 2.0) {
+      const stageEl = gl.domElement.closest(".stage");
+      const regEl = stageEl?.querySelector<HTMLElement>(".registration-ui");
+      if (regEl) {
+        const stage3dEl = regEl.querySelector<HTMLElement>(
+          ".registration-3d-stage",
+        );
+        const cam3dEl = regEl.querySelector<HTMLElement>(
+          ".registration-3d-camera",
+        );
+        const panelEl = regEl.querySelector<HTMLElement>(".registration-panel");
+        const bodyEl = regEl.querySelector<HTMLElement>(
+          ".registration-scroll-body",
+        );
+        const overlayEl = regEl.querySelector<HTMLElement>(
+          ".registration-mobile-overlay",
+        );
+        camera.updateMatrixWorld();
+        parts.registration.carpetSurfaceAnchor.updateMatrixWorld();
+
+        const hostW = gl.domElement.clientWidth || size.width;
+        const hostH = gl.domElement.clientHeight || size.height;
+        const fovDeg = (camera as T.PerspectiveCamera).fov || 39;
+        const fovPx =
+          (0.5 / Math.tan(T.MathUtils.degToRad(fovDeg * 0.5))) * hostH;
+
+        const domW = panelEl ? panelEl.offsetWidth : phone ? 356 : 475;
+        const domH = bodyEl ? bodyEl.offsetHeight : 380;
+        regDomWidth.current = domW;
+        const worldPerDomPx = 6.38 / Math.max(240, domW);
+        regDesiredSpan.current = T.MathUtils.clamp(
+          domH * worldPerDomPx + 0.64,
+          4.4,
+          18.5,
+        );
+
+        // Determine if camera is viewing the front (+Z) side of the 3D carpet surface
+        const anchorForward = new T.Vector3(0, 0, 1).transformDirection(
+          parts.registration.carpetSurfaceAnchor.matrixWorld,
+        );
+        const anchorPos = new T.Vector3().setFromMatrixPosition(
+          parts.registration.carpetSurfaceAnchor.matrixWorld,
+        );
+        const isFrontFacing =
+          anchorForward.dot(camera.position.clone().sub(anchorPos)) > 0.04;
+        const rearView = !isFrontFacing;
+
+        // Clip bottom of DOM cleanly against live bottom roller during entrance unroll animation
+        const unrollVal = parts.registration.state.smoothedUnroll;
+        const openWorldH = Math.max(
+          0,
+          2.38 - parts.registration.state.botY - 0.62,
+        );
+        const availDomPx = openWorldH / worldPerDomPx;
+        const clipBottomPx = Math.max(0, Math.round(domH - availDomPx));
+
+        if (stage3dEl && cam3dEl && panelEl) {
+          stage3dEl.style.perspective = `${fovPx.toFixed(2)}px`;
+          cam3dEl.style.transform = `translate3d(${(hostW * 0.5).toFixed(2)}px,${(hostH * 0.5).toFixed(2)}px,${fovPx.toFixed(2)}px) ${getCameraCSSMatrix(camera.matrixWorldInverse)}`;
+          panelEl.style.transform = `${getObjectCSSMatrix(parts.registration.carpetSurfaceAnchor.matrixWorld)} translate(-50%,0%)`;
+          if (bodyEl) {
+            bodyEl.style.clipPath =
+              clipBottomPx > 2
+                ? `inset(0px 0px ${clipBottomPx}px 0px)`
+                : "none";
+          }
+        }
+
+        if (portrait && overlayEl) {
+          const carpetSlot = overlayEl.querySelector<HTMLElement>(
+            ".registration-carpet-slot",
+          );
+          const machineSlot = overlayEl.querySelector<HTMLElement>(
+            ".registration-machine-slot",
+          );
+          const scaleFactor = phone ? 0.58 : 0.72;
+          const aspectVal = size.width / Math.max(1, size.height);
+          const fovRad = T.MathUtils.degToRad(fovDeg);
+          const pxPerWorld =
+            ((size.width * 0.88) / (7.8 * scaleFactor)) *
+            (aspectVal > 0 ? 1 : 1);
+          void fovRad;
+          const carpetSlotPx = Math.max(
+            260,
+            Math.round(
+              parts.registration.state.smoothedDrop * scaleFactor * pxPerWorld +
+                28,
+            ),
+          );
+          const machineSlotPx = Math.max(
+            230,
+            Math.round(5.45 * scaleFactor * pxPerWorld),
+          );
+          if (carpetSlot) carpetSlot.style.height = `${carpetSlotPx}px`;
+          if (machineSlot) machineSlot.style.height = `${machineSlotPx}px`;
+        }
+
+        const nextKey = `${unrollVal.toFixed(2)}:${rearView}`;
+        if (carpetKey.current !== nextKey) {
+          carpetKey.current = nextKey;
+          regEl.dataset.rearView = String(rearView);
+          regEl.style.setProperty("--unroll", unrollVal.toFixed(3));
+        }
+      }
+    }
     gl.domElement.dataset.moneyOnly = String(
       p >= 0.94 &&
         !parts.magic.root.visible &&
@@ -888,7 +1617,8 @@ function Factory({ model, onReady, onFact }: Props) {
       t,
       warmth,
       prize.root.position.x,
-      smooth(0.945, 0.975, p),
+      smooth(0.945, 0.975, p) * (1 - smooth(1.01, 1.11, p)),
+
       hit,
       coinOrigin,
       dt,
@@ -899,12 +1629,29 @@ function Factory({ model, onReady, onFact }: Props) {
       chestPhase,
       p >= 0.99 && !m.reduced,
     );
+    // The prize's coins stay with the prize once the camera rides on down the conduit.
+    if (onward.travel > 0.55) parts.coins.root.visible = false;
     gl.domElement.dataset.coinsVisible = String(parts.coins.root.visible);
     gl.domElement.dataset.coinPointer = hit
       .toArray()
       .map((n) => n.toFixed(2))
       .join(",");
 
+    const onwardBusy = parts.onward.update({
+      travel: onward.travel,
+      dwell: onward.dwell,
+      finale: onward.finale,
+      faqPhase: faqPhase(m.after),
+      time: t,
+      dt,
+      animate: !m.paused && !m.reduced,
+      reduced: m.reduced,
+      pointerX: motion.current.x,
+      pointerY: motion.current.y,
+      camera,
+      work: m.work,
+    });
+    gl.domElement.dataset.afterTravel = onward.travel.toFixed(3);
     markView(gl, inspection.current);
     const sourceScreen = engine.root.position.clone().project(camera);
     gl.domElement.dataset.sourceScreen = `${sourceScreen.x.toFixed(3)},${sourceScreen.y.toFixed(3)}`;
@@ -935,7 +1682,7 @@ function Factory({ model, onReady, onFact }: Props) {
       ready.current = true;
       onReady();
     }
-    if (inspecting && m.visible) state.invalidate();
+    if ((inspecting || onwardBusy) && m.visible) state.invalidate();
     if (
       m.visible &&
       !m.reduced &&
@@ -1014,7 +1761,7 @@ export default function Experience(props: Props) {
     <Canvas
       frameloop="demand"
       dpr={[0.85, typeof window !== "undefined" && innerWidth < 900 ? 1 : 1.25]}
-      camera={{ fov: 39, near: 0.1, far: 100 }}
+      camera={{ fov: 39, near: 0.1, far: 220 }}
       gl={{
         alpha: false,
         antialias: true,

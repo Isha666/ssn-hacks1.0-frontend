@@ -82,8 +82,8 @@ export function attachSceneInput(
         view.panY += (next.y - pair.y) * scale;
         view.zoom = MathUtils.clamp(
           (view.zoom * pair.distance) / Math.max(8, next.distance),
-          0.45,
-          2.5,
+          0.65,
+          1.65,
         );
         view.yaw -=
           MathUtils.euclideanModulo(
@@ -108,7 +108,7 @@ export function attachSceneInput(
       view.panY += dy * 0.012 * view.zoom;
     } else {
       view.yaw -= dx * 0.006;
-      view.pitch = MathUtils.clamp(view.pitch + dy * 0.006, -1.15, 1.15);
+      view.pitch = MathUtils.clamp(view.pitch + dy * 0.006, -1.42, 1.42);
     }
     e.preventDefault();
     invalidate();
@@ -131,8 +131,8 @@ export function attachSceneInput(
     e.preventDefault();
     view.zoom = MathUtils.clamp(
       view.zoom * Math.exp(e.deltaY * 0.004),
-      0.45,
-      2.5,
+      0.65,
+      1.65,
     );
     invalidate();
   };
@@ -161,9 +161,9 @@ export function attachSceneInput(
       e.preventDefault();
       if (e.key === "Home") Object.assign(view, defaultView());
       else if (e.key === "+" || e.key === "=")
-        view.zoom = Math.max(0.45, view.zoom * 0.85);
+        view.zoom = Math.max(0.65, view.zoom * 0.85);
       else if (e.key === "-" || e.key === "_")
-        view.zoom = Math.min(2.5, view.zoom / 0.85);
+        view.zoom = Math.min(1.65, view.zoom / 0.85);
       else if (e.shiftKey) {
         view.panX +=
           e.key === "ArrowLeft" ? 0.25 : e.key === "ArrowRight" ? -0.25 : 0;
@@ -176,7 +176,7 @@ export function attachSceneInput(
           view.pitch +
             (e.key === "ArrowUp" ? -0.12 : e.key === "ArrowDown" ? 0.12 : 0),
           -1.15,
-          1.15,
+          1.42,
         );
       }
       invalidate();
@@ -186,8 +186,8 @@ export function attachSceneInput(
     const { type, value } = (
       event as CustomEvent<{ type: string; value?: boolean }>
     ).detail;
-    if (type === "in") view.zoom = Math.max(0.45, view.zoom * 0.8);
-    if (type === "out") view.zoom = Math.min(2.5, view.zoom / 0.8);
+    if (type === "in") view.zoom = Math.max(0.65, view.zoom * 0.8);
+    if (type === "out") view.zoom = Math.min(1.65, view.zoom / 0.8);
     if (type === "reset")
       Object.assign(view, { ...defaultView(), inspect: view.inspect });
     if (type === "inspect") {
