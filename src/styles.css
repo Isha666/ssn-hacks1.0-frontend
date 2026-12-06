@@ -1220,14 +1220,18 @@ a:focus-visible {
     font-size: 11px;
     flex-shrink: 0;
   }
-  .nav-links-desktop {
-    display: none;
-  }
   .site-header nav > a.pill.small,
   .pill.small {
     font-size: 11px;
     padding: 7px 12px;
     min-height: 34px;
+  }
+}
+/* Submit, FAQ and Contact make the full link row about 660px wide, so anything
+   narrower than 1000px uses the menu drawer. */
+@media (max-width: 1000px) {
+  .nav-links-desktop {
+    display: none;
   }
   .nav-menu-toggle {
     display: inline-flex;
@@ -1293,7 +1297,11 @@ a:focus-visible {
   .mobile-nav-drawer.open {
     display: grid;
     position: fixed;
-    top: 68px;
+    top: 100%;
+    /* Short landscape screens scroll the list instead of cutting it off. */
+    max-height: calc(100svh - 84px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     left: max(4%, env(safe-area-inset-left));
     right: max(4%, env(safe-area-inset-right));
     z-index: 95;
