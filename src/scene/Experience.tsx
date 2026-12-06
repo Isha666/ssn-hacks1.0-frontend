@@ -706,7 +706,12 @@ function Factory({ model, onReady, onFact }: Props) {
     prize.letters.forEach((letter, i) => {
       const arrival = prizeArrival(p, i);
       letter.visible = m.reduced || arrival.amount > 0.001;
-      letter.position.y = 3.55 + (m.reduced ? 0 : arrival.offset);
+      // Keep the suspension point fixed at the crossbar as the wire pays out.
+      const { payload, wire, length } = prize.drops[i];
+      const lift = m.reduced ? 0 : (arrival.offset / 8) * length;
+      payload.position.y = lift;
+      wire.scale.y = Math.max(0.01, (length - lift) / length);
+      wire.position.y = -(length - lift) / 2;
       letter.rotation.z = m.reduced
         ? 0
         : parts.pendulums.bodies[i].angle * arrival.amount;
@@ -837,7 +842,7 @@ function Factory({ model, onReady, onFact }: Props) {
             mounts.children[i + 2].setAttribute("r", String(width * 0.6));
             const ribbonPath =
               i === 1
-                ? `M ${x} ${y} C ${x - (x - center.x) * 0.38} ${y - slack * (0.5 + gust)}, ${center.x} ${end - slack}, ${center.x} ${end}`
+                ? `M ${x} ${y} C ${x - (x - center.x) * 0.38} ${y + slack * (0.85 + gust)}, ${center.x + slack * 0.28} ${end - slack * 1.4}, ${center.x} ${end}`
                 : `M ${x} ${y} C ${x + slack * (i === 0 ? 1 + gust : -1 + gust)} ${y - slack * 0.32}, ${center.x - slack * (0.65 + gust)} ${end + bend}, ${center.x} ${end}`;
             mounts.children[i].setAttribute("d", ribbonPath);
             mounts.children[i + 2].setAttribute("cx", String(x));

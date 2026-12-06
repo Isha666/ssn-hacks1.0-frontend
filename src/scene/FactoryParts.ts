@@ -120,6 +120,7 @@ export function sculptureDust(
 export function prizeMechanism(f: Finishes) {
   const root = new T.Group(),
     letters: T.Group[] = [],
+    drops: { payload: T.Group; wire: T.Mesh; length: number }[] = [],
     colliders: {
       anchor: number;
       length: number;
@@ -164,6 +165,8 @@ export function prizeMechanism(f: Finishes) {
     const pivot = new T.Group();
     pivot.position.set(advance + width * 0.5, 3.55, 0);
     root.add(pivot);
+    const payload = new T.Group();
+    pivot.add(payload);
     const geometries: T.ExtrudeGeometry[] = [];
     for (const path of parsed.paths)
       for (const shape of SVGLoader.createShapes(path))
@@ -192,7 +195,7 @@ export function prizeMechanism(f: Finishes) {
         char === "," ? -3.1 : -1.05 - bounds.max.y * sy,
         0,
       );
-      pivot.add(new T.Mesh(geo, [gold, side]));
+      payload.add(new T.Mesh(geo, [gold, side]));
     }
     const box = new T.Box3();
     for (const geo of geometries) {
@@ -200,7 +203,7 @@ export function prizeMechanism(f: Finishes) {
       box.union(geo.boundingBox!);
     }
     const wireLength = Math.max(0.1, -box.max.y);
-    mesh(
+    const wire = mesh(
       new T.CylinderGeometry(0.012, 0.012, wireLength, 8),
       frame,
       pivot,
@@ -211,7 +214,7 @@ export function prizeMechanism(f: Finishes) {
     mesh(
       new T.CylinderGeometry(0.045, 0.045, 0.095, 10),
       gold,
-      pivot,
+      payload,
       0,
       -wireLength,
       0,
@@ -224,6 +227,7 @@ export function prizeMechanism(f: Finishes) {
       mass: char === "," ? 0.25 : 1,
     });
     letters.push(pivot);
+    drops.push({ payload, wire, length: wireLength });
     advance += width;
     mesh(
       new T.SphereGeometry(0.025, 8, 6),
@@ -450,5 +454,5 @@ export function prizeMechanism(f: Finishes) {
   const pedestalLight = new T.PointLight("#ffbb27", 1.5, 5, 2);
   pedestalLight.position.set(0, -3.5, 0.5);
   root.add(pedestalLight);
-  return { root, letters, gold, side, colliders, lids, laurel };
+  return { root, letters, drops, gold, side, colliders, lids, laurel };
 }

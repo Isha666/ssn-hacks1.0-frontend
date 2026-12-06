@@ -723,8 +723,8 @@ export function createThread(f: Finishes) {
     if (!lastEnd.equals(end)) {
       lastEnd.copy(end);
       chainStart.copy(curve.getPointAt(0.72));
-      chainStart.x += 1.65;
-      chainStart.y = curve.getPointAt(0.65).y + 4.65;
+      chainStart.x += 2.65;
+      chainStart.y = curve.getPointAt(0.65).y + 3.6;
       const route = new T.CubicBezierCurve3(
         chainStart,
         chainStart.clone().add(new T.Vector3(1.8, 0, 0)),

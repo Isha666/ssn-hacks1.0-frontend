@@ -542,12 +542,12 @@ export default function App() {
                   y2="1"
                   gradientUnits="objectBoundingBox"
                 >
-                  <stop stopColor="#a72558" />
+                  <stop stopColor="#cd578a" stopOpacity=".28" />
                   <stop offset=".24" stopColor="#fa93b6" />
                   <stop offset=".39" stopColor="#ffe1d9" />
                   <stop offset=".57" stopColor="#bc366c" />
-                  <stop offset=".82" stopColor="#76103d" />
-                  <stop offset="1" stopColor="#ef8bb3" />
+                  <stop offset=".82" stopColor="#76103d" stopOpacity=".45" />
+                  <stop offset="1" stopColor="#ef8bb3" stopOpacity=".35" />
                 </linearGradient>
               </defs>
             </svg>

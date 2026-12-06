@@ -1506,7 +1506,8 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   fill: none;
   stroke: url(#satin) #ef85aa;
   stroke-width: var(--silk-width, 6px);
-  filter: drop-shadow(1px 0 #ffe4bd);
+  stroke-opacity: 0.73;
+  stroke-linecap: round;
 }
 .brochure-actions {
   position: absolute;
@@ -1618,8 +1619,8 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   position: absolute;
   inset: -2% 48.6%;
   transform: translateZ(5px);
-  background: linear-gradient(90deg, #801842, #f98eb3, #9e2057);
-  border-inline: 2px solid #e2ae76;
+  background: linear-gradient(90deg, #80184288, #f98eb3a8, #9e205788);
+  border-inline: 1px solid #ffcbd477;
   box-shadow: 2px 0 9px #5a143380;
 }
 .silk i {
