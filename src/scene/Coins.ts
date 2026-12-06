@@ -8,7 +8,9 @@ export function floatingCoins(count: number) {
     rand = random(771),
     dummy = new T.Object3D();
   const finish = new T.MeshStandardMaterial({
-    color: "#c8a351",
+    color: "#c79847",
+    emissive: "#d39d4a",
+    emissiveIntensity: 0.12,
     metalness: 0.7,
     roughness: 0.38,
     transparent: true,
@@ -17,7 +19,9 @@ export function floatingCoins(count: number) {
     envMapIntensity: 0.6,
   });
   const edge = new T.MeshStandardMaterial({
-    color: "#e8c779",
+    color: "#ffe3a1",
+    emissive: "#ffd78a",
+    emissiveIntensity: 0.26,
     metalness: 0.55,
     roughness: 0.4,
     transparent: true,
@@ -27,7 +31,7 @@ export function floatingCoins(count: number) {
   const geometry = new T.CylinderGeometry(1, 1, 0.16, 28, 1);
   geometry.rotateX(Math.PI / 2);
   const body = new T.InstancedMesh(geometry, finish, count),
-    rimGeometry = new T.TorusGeometry(0.9, 0.035, 6, 28);
+    rimGeometry = new T.TorusGeometry(0.9, 0.048, 6, 28);
   rimGeometry.translate(0, 0, 0.09);
   const rims = new T.InstancedMesh(rimGeometry, edge, count);
   const glyph = (glyphs as Record<string, { d: string }>)["₹"];
@@ -59,9 +63,9 @@ export function floatingCoins(count: number) {
   root.add(body, rims, marks);
   const seeds = Array.from({ length: count }, () => ({
     angle: rand() * Math.PI * 2,
-    radius: 3 + rand() * 3.2,
-    depth: -3 - rand() * 5,
-    scale: 0.12 + rand() * 0.16,
+    radius: 3.6 + rand() * 5.2,
+    depth: -5.8 + rand() * 7.4,
+    scale: 0.15 + rand() * 0.19,
     speed: 0.1 + rand() * 0.13,
     position: new T.Vector3(),
   }));
@@ -99,7 +103,7 @@ export function floatingCoins(count: number) {
     if (!wasVisible) seeds.forEach((seed) => seed.position.copy(start));
     wasVisible = true;
     finish.opacity = edge.opacity =
-      T.MathUtils.smoothstep(launch, 0, 0.18) * 0.78;
+      T.MathUtils.smoothstep(launch, 0, 0.18) * 0.94;
     seeds.forEach((seed, i) => {
       const age = T.MathUtils.clamp(
           (launch - (i / count) * 0.35) / (1 - (i / count) * 0.35),
@@ -110,10 +114,10 @@ export function floatingCoins(count: number) {
         a = seed.angle + time * seed.speed + scroll * Math.PI * 5;
       target.set(
         Math.cos(a) * seed.radius,
-        Math.sin(a) * seed.radius * 0.65 + 0.5,
+        Math.sin(a) * seed.radius * 0.73 + 0.5,
         seed.depth,
       );
-      const chase = i < 8 ? 0.82 : 0.16;
+      const chase = i < 8 ? 0.82 : 0.07;
       const bend = Math.max(-1, Math.min(1, scrollForce * 35));
       target.x += Math.sin(a * 2 + scroll * 9) * bend * 1.5;
       target.y += Math.cos(a * 3) * bend;
@@ -145,7 +149,7 @@ export function floatingCoins(count: number) {
       dummy.position.copy(seed.position);
       dummy.rotation.set(
         Math.sin(a) * 0.4,
-        a + time * 0.23,
+        Math.sin(a + time * 0.36) * 1.18,
         seed.angle + time * 0.12,
       );
       const coinSize =
