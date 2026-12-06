@@ -2,7 +2,13 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Finishes } from "./builders";
 import { mesh, random } from "./builders";
-import { clamp, mix, smooth } from "../motion/choreography";
+import {
+  SECTION_ANCHORS,
+  clamp,
+  mix,
+  registrationUnroll,
+  smooth,
+} from "../motion/choreography";
 import type {
   RegistrationRecord,
   RegistrationWorkflowStatus,
@@ -28,25 +34,28 @@ function createGaugeTexture(): T.CanvasTexture {
   const g = c.getContext("2d")!;
   g.clearRect(0, 0, c.width, c.height);
 
-  // Place markings centered on the front (+Z) arc of the cylinder UV
-  const cx = c.width * 0.5;
-  g.strokeStyle = "rgba(235, 255, 248, 0.85)";
-  g.fillStyle = "rgba(235, 255, 248, 0.95)";
+  // Center ticks slightly left and "50%" cleanly to their right along u = 0.5
+  const cx = c.width * 0.5 - 12;
+  g.strokeStyle = "rgba(235, 255, 248, 0.92)";
+  g.fillStyle = "#eafff8";
   g.textBaseline = "middle";
-  g.font = "600 28px Space, sans-serif";
+  g.font = "700 32px Space, sans-serif";
 
   for (let i = 1; i <= 7; i++) {
     const frac = i / 8;
     const y = c.height * (1 - frac);
     const isMid = i === 4;
-    const w = isMid ? 44 : 24;
-    g.lineWidth = isMid ? 4 : 2.5;
+    const w = isMid ? 52 : 26;
+    g.lineWidth = isMid ? 4.5 : 2.5;
     g.beginPath();
     g.moveTo(cx - w * 0.5, y);
     g.lineTo(cx + w * 0.5, y);
     g.stroke();
     if (isMid) {
+      g.shadowColor = "rgba(95, 250, 209, 0.85)";
+      g.shadowBlur = 10;
       g.fillText("50%", cx + 32, y + 1);
+      g.shadowBlur = 0;
     }
   }
 
@@ -232,9 +241,13 @@ function drawReceiptCanvas(
   );
 }
 
-export function createRegistration(f: Finishes) {
+export function createRegistration(f: Finishes, isMobile = false) {
   const root = new T.Group();
-  root.position.set(80, 0, -1.5);
+  root.position.set(
+    SECTION_ANCHORS.registration.x,
+    SECTION_ANCHORS.registration.y,
+    SECTION_ANCHORS.registration.z,
+  );
 
   const machine = new T.Group();
   root.add(machine);
@@ -269,9 +282,12 @@ export function createRegistration(f: Finishes) {
   });
 
   // =========================================================================
-  // 1. LEFT CONDUIT INLET + SCULPTURAL WAVY GLASS HALO & CONNECTOR
+  // 1. LEFT CONDUIT INLET + 3D UNROLLING FUTURISTIC METALLIC SCROLL (CARPET)
   // =========================================================================
-  const inlet = new T.Vector3(-6.85, 0.92, 0.15);
+  const inlet = new T.Vector3(-8.45, 0.92, 0.15);
+  const mobileInlet = new T.Vector3(-4.08, 4.33, -0.02);
+  const getInletLocal = (isPortrait: boolean) =>
+    (isPortrait ? mobileInlet : inlet).clone();
 
   // Copper inlet collar & mounting sleeve receiving the cable from Time Engine
   const leftCollar = mesh(
@@ -293,35 +309,266 @@ export function createRegistration(f: Finishes) {
   );
   leftGlowRing.rotation.y = Math.PI / 2;
 
-  // Sculpted 3D wavy perimeter rail wrapping gently around the glass form zone
-  const haloPoints = [
-    new T.Vector3(-6.68, 0.92, 0.15),
-    new T.Vector3(-6.45, 2.02, 0.28),
-    new T.Vector3(-4.55, 1.72, -0.14),
-    new T.Vector3(-2.35, 2.08, 0.24),
-    new T.Vector3(-1.05, 1.48, 0.08),
-    new T.Vector3(-0.95, 0.1, -0.18),
-    new T.Vector3(-1.18, -1.78, 0.22),
-    new T.Vector3(-3.85, -2.05, -0.12),
-    new T.Vector3(-6.28, -1.85, 0.26),
-    new T.Vector3(-6.65, -0.45, -0.05),
-  ];
-  const haloCurve = new T.CatmullRomCurve3(haloPoints, true, "centripetal");
-  const haloGlassMat = new T.MeshPhysicalMaterial({
-    color: "#b8fff0",
-    metalness: 0.18,
-    roughness: 0.12,
-    clearcoat: 1,
-    transparent: true,
-    opacity: 0.42,
-  });
-  mesh(
-    new T.TubeGeometry(haloCurve, 128, 0.068, 12, true),
-    haloGlassMat,
-    machine,
-  );
+  const scrollGroup = new T.Group();
+  scrollGroup.position.set(-4.35, -0.55, 0.05);
+  machine.add(scrollGroup);
 
-  // Dual-tone glowing perimeter flow shader (mint + subtle amber/gold highlights)
+  // Rear structural chrome guide rail & base bracket grounding the scroll assembly
+  const railGeo = new RoundedBoxGeometry(0.18, 10.6, 0.16, 2, 0.04);
+  const footGeo = new T.CylinderGeometry(0.42, 0.56, 0.22, 24);
+  const railLeft = mesh(railGeo, brushed, scrollGroup, -3.82, -2.3, -0.28);
+  const railRight = mesh(railGeo, brushed, scrollGroup, 3.82, -2.3, -0.28);
+  const footLeft = mesh(footGeo, chrome, scrollGroup, -3.82, -7.62, -0.28);
+  const footRight = mesh(footGeo, chrome, scrollGroup, 3.82, -7.62, -0.28);
+
+  // Flexible cable linking fixed copper inlet into the rear scroll bus bar (desktop bridge)
+  const inletBusCurve = new T.CatmullRomCurve3([
+    new T.Vector3(inlet.x + 0.24, inlet.y, inlet.z),
+    new T.Vector3(-8.24, 1.48, 0.04),
+    new T.Vector3(-8.17, 2.0, -0.22),
+  ]);
+  const cyanNeonMat = f.glow("#67f5ff", 1.15);
+  const purpleNeonMat = f.glow("#b899ff", 1.15);
+
+  // Top & Bottom rotating metallic scroll rollers with stepped end caps + neon rims
+  const buildScrollRoller = () => {
+    const g = new T.Group();
+    const shaft = mesh(new T.CylinderGeometry(0.22, 0.22, 7.46, 32), chrome, g);
+    shaft.rotation.z = Math.PI / 2;
+    for (const rx of [-2.8, -1.1, 1.1, 2.8]) {
+      const groove = mesh(
+        new T.TorusGeometry(0.225, 0.012, 8, 28),
+        dark,
+        g,
+        rx,
+        0,
+        0,
+      );
+      groove.rotation.y = Math.PI / 2;
+    }
+    for (const sx of [-1, 1]) {
+      const cap = mesh(
+        new T.CylinderGeometry(0.3, 0.27, 0.28, 28),
+        brushed,
+        g,
+        sx * 3.78,
+        0,
+        0,
+      );
+      cap.rotation.z = Math.PI / 2;
+      const flange = mesh(
+        new T.CylinderGeometry(0.18, 0.18, 0.14, 24),
+        copper,
+        g,
+        sx * 3.96,
+        0,
+        0,
+      );
+      flange.rotation.z = Math.PI / 2;
+      const trim = mesh(
+        new T.TorusGeometry(0.295, 0.02, 8, 28),
+        sx < 0 ? purpleNeonMat : cyanNeonMat,
+        g,
+        sx * 3.66,
+        0,
+        0,
+      );
+      trim.rotation.y = Math.PI / 2;
+    }
+    scrollGroup.add(g);
+    return g;
+  };
+  const topScrollRoller = buildScrollRoller();
+  const bottomScrollRoller = buildScrollRoller();
+
+  // Subdivided flexible 3D unrolling futuristic carpet / scroll surface
+  const cCols = 26;
+  const cRows = 32;
+  const carpetGeo = new T.BufferGeometry();
+  const cVerts = (cCols + 1) * (cRows + 1);
+  const cPos = new Float32Array(cVerts * 3);
+  const cUv = new Float32Array(cVerts * 2);
+  const cIdx: number[] = [];
+  for (let j = 0; j <= cRows; j++) {
+    const vCoord = j / cRows; // 0 = bottom edge, 1 = top edge
+    for (let i = 0; i <= cCols; i++) {
+      const idx = j * (cCols + 1) + i;
+      cUv[idx * 2] = i / cCols;
+      cUv[idx * 2 + 1] = vCoord;
+    }
+  }
+  for (let j = 0; j < cRows; j++) {
+    for (let i = 0; i < cCols; i++) {
+      const a = j * (cCols + 1) + i;
+      const b = a + 1;
+      const c = a + cCols + 1;
+      const d = c + 1;
+      cIdx.push(a, b, c, b, d, c);
+    }
+  }
+  carpetGeo.setAttribute("position", new T.BufferAttribute(cPos, 3));
+  carpetGeo.setAttribute("uv", new T.BufferAttribute(cUv, 2));
+  carpetGeo.setIndex(cIdx);
+
+  const carpetMat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: true,
+    side: T.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uUnroll: { value: 0 },
+      uBoost: { value: 0 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNorm;
+      void main() {
+        vUv = uv;
+        vNorm = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      varying vec3 vNorm;
+      uniform float uTime, uUnroll, uBoost;
+      void main() {
+        // Subtle hexagonal / grid holo-fabric micro-pattern on dark navy translucent base
+        vec2 grid = abs(fract(vUv * vec2(26.0, 32.0)) - 0.5);
+        float line = smoothstep(0.44, 0.49, max(grid.x, grid.y)) * 0.14;
+        float scan = (0.5 + 0.5 * sin(vUv.y * 90.0 - uTime * 2.5)) * 0.04;
+
+        float edgeX = min(vUv.x, 1.0 - vUv.x);
+        float edgeY = min(vUv.y, 1.0 - vUv.y);
+        float rimGlow = exp(-edgeX * 26.0) + exp(-edgeY * 22.0) * 0.65;
+
+        // Purple-to-cyan-to-mint futuristic border spectrum
+        vec3 borderCol = mix(
+          vec3(0.68, 0.48, 1.0),
+          vec3(0.32, 0.96, 0.84),
+          smoothstep(0.15, 0.85, vUv.x + vUv.y * 0.35)
+        );
+        vec3 baseNavy = mix(vec3(0.03, 0.056, 0.095), vec3(0.048, 0.095, 0.125), line + scan);
+        float sheen = exp(-pow((vUv.x - 0.12) * 5.2, 2.0)) * 0.08 + exp(-pow((vUv.x - 0.88) * 5.2, 2.0)) * 0.08;
+        float fresnel = pow(1.0 - abs(vNorm.z), 1.8) * 0.36;
+        vec3 col = baseNavy + borderCol * (rimGlow * (0.72 + uBoost * 0.45) + fresnel + sheen);
+
+        // Soft pulsing transmission line along center-top when submitting/printing
+        float wave = exp(-abs(vUv.y - fract(uTime * 0.7)) * 18.0) * uBoost * 0.28;
+        col += vec3(0.35, 1.0, 0.84) * wave;
+
+        float centerAlpha = mix(0.94, 0.82, smoothstep(0.04, 0.14, edgeX));
+        gl_FragColor = vec4(col, clamp(centerAlpha + rimGlow * 0.14, 0.0, 0.98));
+      }
+    `,
+  });
+  const carpetMesh = new T.Mesh(carpetGeo, carpetMat);
+  scrollGroup.add(carpetMesh);
+
+  // Exact 3D anchor mounted directly to scrollGroup's front holographic plane for CSS3D DOM projection
+  const carpetSurfaceAnchor = new T.Group();
+  scrollGroup.add(carpetSurfaceAnchor);
+
+  // Inner flat scroll corners in `machine` coordinates updated dynamically as bottom roller extends downward
+  const carpetTopLeftLocal = new T.Vector3(-7.62, 1.65, 0.08);
+  const carpetBottomRightLocal = new T.Vector3(-1.08, -3.05, 0.08);
+  let currentBotY = -2.42;
+
+  const updateScrollCarpet = (
+    unroll: number,
+    desiredSpan: number,
+    ambientTime: number,
+    reduced: boolean,
+    domWidthPx = 475,
+  ) => {
+    const u = clamp(unroll);
+    // Anchor top roller stably below the independent heading; extend bottom roller downwards
+    const topY = 2.38;
+    const botY = mix(
+      1.48,
+      Math.max(-16.5, topY - Math.max(4.4, desiredSpan)),
+      u,
+    );
+    currentBotY = botY;
+    const midY = (topY + botY) * 0.5;
+    const halfSpan = Math.max(0.24, (topY - botY) * 0.5);
+
+    topScrollRoller.position.set(0, topY, 0);
+    bottomScrollRoller.position.set(0, botY, 0);
+
+    // Dynamically adjust side chrome rails & base feet to hug the live unrolled carpet span
+    const railSpan = Math.max(1.8, topY - botY + 1.05);
+    const railMidY = (topY + botY) * 0.5 - 0.03;
+    railLeft.scale.y = railSpan / 10.6;
+    railRight.scale.y = railSpan / 10.6;
+    railLeft.position.y = railMidY;
+    railRight.position.y = railMidY;
+    footLeft.position.y = botY - 0.58;
+    footRight.position.y = botY - 0.58;
+
+    // Lock 3D DOM anchor cleanly inside the holographic surface (width = 6.38 world units, top margin 0.30 below roller)
+    const worldPerDomPx = 6.38 / Math.max(240, domWidthPx);
+    carpetSurfaceAnchor.position.set(0, topY - 0.3, 0.095);
+    carpetSurfaceAnchor.scale.setScalar(worldPerDomPx);
+
+    // Sync projected carpet corners in machine coordinates
+    carpetTopLeftLocal.set(
+      scrollGroup.position.x - 3.27,
+      scrollGroup.position.y + topY - 0.18,
+      0.09,
+    );
+    carpetBottomRightLocal.set(
+      scrollGroup.position.x + 3.27,
+      scrollGroup.position.y + botY + 0.18,
+      0.09,
+    );
+
+    // Counter-rotating cylindrical rollers drive physical downward unrolling
+    topScrollRoller.rotation.x = u * Math.PI * 1.25;
+    bottomScrollRoller.rotation.x = -(topY - botY) * 2.2;
+
+    const pos = carpetGeo.attributes.position as T.BufferAttribute;
+    const halfW = 3.62;
+    const rollerR = 0.235;
+    for (let j = 0; j <= cRows; j++) {
+      const vFrac = j / cRows; // 0 (bottom roller) -> 1 (top roller)
+      const centeredV = (vFrac - 0.5) * 2; // -1 .. +1
+      // End rows curve cleanly around top & bottom rollers
+      const endWrap = smooth(0.84, 1.0, Math.abs(centeredV));
+      const wrapTheta = endWrap * Math.PI * 0.52;
+      const yVal =
+        midY +
+        centeredV * halfSpan +
+        Math.sign(centeredV) *
+          (Math.sin(wrapTheta) * rollerR * 0.45 - endWrap * 0.04);
+      const wrapZ =
+        -rollerR * (1 - Math.cos(wrapTheta)) +
+        (1 - u) * 0.12 * (1 - Math.abs(centeredV));
+
+      for (let i = 0; i <= cCols; i++) {
+        const uFrac = i / cCols;
+        const centeredU = (uFrac - 0.5) * 2; // -1 .. +1
+        // Central width stays optically flat behind HTML form; side wings curl softly in 3D
+        const wing = smooth(0.76, 1.0, Math.abs(centeredU));
+        const curlZ =
+          Math.pow(wing, 1.75) * 0.34 * smooth(0.15, 1.0, u) + wrapZ;
+        const xVal = centeredU * (halfW - wing * 0.08);
+        const ripple =
+          reduced || u < 0.2
+            ? 0
+            : Math.sin(ambientTime * 1.4 + centeredU * 3.2 + centeredV * 2.0) *
+              0.014 *
+              wing;
+        const idx = j * (cCols + 1) + i;
+        pos.setXYZ(idx, xVal, yVal, 0.06 + curlZ + ripple);
+      }
+    }
+    pos.needsUpdate = true;
+    carpetGeo.computeVertexNormals();
+  };
+  updateScrollCarpet(0.42, 5.15, 0, true);
+
+  // Dual-tone glowing conduit flow shader connecting inlet -> scroll -> machine
   const haloFlowMat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -339,33 +586,65 @@ export function createRegistration(f: Finishes) {
         float beam = pow(max(0.0, sin(vUv.y * 3.14159)), 2.2);
         float flow = 0.62 + 0.38 * sin(vUv.x * 24.0 - uTime * (1.8 + uBoost * 3.5));
         float goldMask = pow(max(0.0, sin(vUv.x * 12.566 + 0.8)), 4.0);
-        vec3 col = mix(vec3(0.32, 0.98, 0.78), vec3(1.0, 0.75, 0.35), goldMask * 0.72);
+        vec3 col = mix(vec3(0.32, 0.98, 0.78), vec3(0.45, 0.88, 1.0), goldMask * 0.72);
         gl_FragColor = vec4(col, beam * flow * (0.68 + uBoost * 0.3));
       }
     `,
   });
+
+  const desktopBridgeGroup = new T.Group();
+  machine.add(desktopBridgeGroup);
+
   mesh(
-    new T.TubeGeometry(haloCurve, 128, 0.036, 8, true),
+    new T.TubeGeometry(inletBusCurve, 28, 0.052, 10, false),
+    chrome,
+    desktopBridgeGroup,
+  );
+  mesh(
+    new T.TubeGeometry(inletBusCurve, 28, 0.028, 8, false),
     haloFlowMat,
-    machine,
+    desktopBridgeGroup,
   );
 
-  // Curved bridge pipe carrying conduit energy from right corner of glass sheet into printer intake
+  // Curved bridge pipe carrying energy from upper-right scroll chassis into printer intake
   const panelToPrinterCurve = new T.CatmullRomCurve3([
-    new T.Vector3(-1.05, 1.48, 0.08),
-    new T.Vector3(-0.35, 0.92, 0.12),
-    new T.Vector3(0.28, 0.42, 0.14),
-    new T.Vector3(0.95, 0.38, 0.16),
+    new T.Vector3(-0.52, 1.95, -0.22),
+    new T.Vector3(-0.05, 1.28, 0.02),
+    new T.Vector3(0.45, 0.62, 0.14),
+    new T.Vector3(0.98, 0.38, 0.16),
   ]);
   mesh(
     new T.TubeGeometry(panelToPrinterCurve, 40, 0.052, 10, false),
     chrome,
-    machine,
+    desktopBridgeGroup,
   );
   mesh(
     new T.TubeGeometry(panelToPrinterCurve, 40, 0.028, 8, false),
     haloFlowMat,
-    machine,
+    desktopBridgeGroup,
+  );
+
+  // Mobile vertical bridge tube connecting lower-right bottom roller -> printer shoulder intake
+  const mobileBridgeGroup = new T.Group();
+  mobileBridgeGroup.visible = false;
+  machine.add(mobileBridgeGroup);
+  const mobileFeedGroup = new T.Group();
+  mobileBridgeGroup.add(mobileFeedGroup);
+  const mobileFeedCurve = new T.CatmullRomCurve3([
+    new T.Vector3(3.45, 0.02, -0.08),
+    new T.Vector3(2.95, -1.35, 0.28),
+    new T.Vector3(0.15, -2.55, 0.36),
+    new T.Vector3(-2.12, -2.85, 0.16),
+  ]);
+  mesh(
+    new T.TubeGeometry(mobileFeedCurve, 34, 0.052, 10, false),
+    chrome,
+    mobileFeedGroup,
+  );
+  mesh(
+    new T.TubeGeometry(mobileFeedCurve, 34, 0.028, 8, false),
+    haloFlowMat,
+    mobileFeedGroup,
   );
 
   // =========================================================================
@@ -621,21 +900,23 @@ export function createRegistration(f: Finishes) {
   );
   mesh(new T.CylinderGeometry(0.5, 0.5, 0.07, 32), dark, tankGroup, 0, 2.24, 0);
 
-  // 50% etched gauge decal on front cylinder face
+  // 50% etched gauge decal rotated to face squarely toward the front camera
   const gaugeTex = createGaugeTexture();
-  mesh(
-    new T.CylinderGeometry(1.055, 1.055, 1.45, 36, 1, true),
+  const gaugeDecal = mesh(
+    new T.CylinderGeometry(1.046, 1.046, 1.45, 40, 1, true),
     new T.MeshBasicMaterial({
       map: gaugeTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.92,
+      opacity: 0.96,
     }),
     tankGroup,
     0,
     0.96,
     0,
   );
+  gaugeDecal.rotation.y = Math.PI - 0.04;
+  gaugeDecal.renderOrder = 2;
 
   // Dynamic emerald-mint glowing liquid column inside tank (smooth fill shader)
   const liquidMat = new T.ShaderMaterial({
@@ -987,8 +1268,8 @@ export function createRegistration(f: Finishes) {
   );
   floorPool.rotation.x = -Math.PI / 2;
 
-  // Lightweight ambient floating mint motes around the Registration stage
-  const moteCount = 120;
+  // Lightweight ambient floating mint motes around the Registration stage (reduced on phones)
+  const moteCount = isMobile ? 48 : 120;
   const moteRand = random(977);
   const motePos = new Float32Array(moteCount * 3);
   const moteSeed = new Float32Array(moteCount * 3);
@@ -1043,6 +1324,8 @@ export function createRegistration(f: Finishes) {
   let currentReceiptKey = "";
   let smoothedFill = 0.24;
   let smoothedFeed = 0.14;
+  let smoothedUnroll = 0;
+  let smoothedDrop = 0;
   let lastFeedTick = 0.14;
   let rollerSpin = 0;
 
@@ -1059,20 +1342,32 @@ export function createRegistration(f: Finishes) {
     root,
     machine,
     printer,
+    scrollGroup,
+    carpetSurfaceAnchor,
+    desktopBridgeGroup,
+    mobileBridgeGroup,
+    mobileFeedGroup,
+    carpetTopLeftLocal,
+    carpetBottomRightLocal,
     roller,
     internalGears,
     inlet,
+    getInletLocal,
+    leftCollar,
+    leftGlowRing,
     outlet,
     liquidMat,
     bubbleMat,
     pipeFlowMat,
     haloFlowMat,
+    carpetMat,
     floorPoolMat,
     moteMat,
     goldGlow,
     ventGlowMeshes,
     setReceipt,
     updateReceiptGeometry,
+    updateScrollCarpet,
     state: {
       get smoothedFill() {
         return smoothedFill;
@@ -1086,6 +1381,18 @@ export function createRegistration(f: Finishes) {
       set smoothedFeed(v: number) {
         smoothedFeed = v;
       },
+      get smoothedUnroll() {
+        return smoothedUnroll;
+      },
+      set smoothedUnroll(v: number) {
+        smoothedUnroll = v;
+      },
+      get smoothedDrop() {
+        return smoothedDrop;
+      },
+      set smoothedDrop(v: number) {
+        smoothedDrop = v;
+      },
       get lastFeedTick() {
         return lastFeedTick;
       },
@@ -1098,12 +1405,19 @@ export function createRegistration(f: Finishes) {
       set rollerSpin(v: number) {
         rollerSpin = v;
       },
+      get botY() {
+        return currentBotY;
+      },
     },
   };
 }
 
 export interface RegistrationLiveInput {
   completion: number;
+  teamSize: number;
+  desiredSpan?: number;
+  domWidthPx?: number;
+  portrait?: boolean;
   workflow: RegistrationWorkflowStatus;
   record: RegistrationRecord | null;
   feedOverride?: number;
@@ -1120,14 +1434,37 @@ export function updateRegistration(
   live: RegistrationLiveInput,
   pixelRatio: number,
 ) {
-  const visible = globalProgress > 2.01;
+  const visible = globalProgress > 1.9;
   reg.root.visible = visible;
   if (!visible) return;
 
-  reg.root.position.set(80, 0, -1.5);
-  const entry = smooth(2.03, 2.24, globalProgress);
+  reg.root.position.set(
+    SECTION_ANCHORS.registration.x,
+    SECTION_ANCHORS.registration.y,
+    SECTION_ANCHORS.registration.z,
+  );
   reg.machine.scale.setScalar(scale);
-  reg.machine.rotation.y = (1 - entry) * -0.04;
+  reg.machine.rotation.y = 0;
+
+  // Start partially unrolled on arrival so initial fields appear right away, extending smoothly downwards
+  const rawUnroll = reduced
+    ? globalProgress > 2.08
+      ? 1
+      : 0
+    : mix(0.42, 1.0, registrationUnroll(globalProgress));
+  reg.state.smoothedUnroll = globalProgress < 2.04 ? 0 : rawUnroll;
+
+  const targetSpan =
+    live.desiredSpan ??
+    4.65 + Math.max(0, clamp(live.teamSize, 1, 4) - 1) * 0.56;
+  if (reg.state.smoothedDrop < 3.5) reg.state.smoothedDrop = targetSpan;
+  reg.state.smoothedDrop = reduced
+    ? targetSpan
+    : T.MathUtils.lerp(
+        reg.state.smoothedDrop,
+        targetSpan,
+        1 - Math.exp(-14 * dt),
+      );
 
   const activeBoost =
     live.workflow === "validating"
@@ -1216,6 +1553,10 @@ export function updateRegistration(
   reg.haloFlowMat.uniforms.uTime.value = animT;
   reg.haloFlowMat.uniforms.uBoost.value = activeBoost;
 
+  reg.carpetMat.uniforms.uTime.value = animT;
+  reg.carpetMat.uniforms.uUnroll.value = reg.state.smoothedUnroll;
+  reg.carpetMat.uniforms.uBoost.value = activeBoost;
+
   reg.floorPoolMat.uniforms.uTime.value = animT;
   reg.floorPoolMat.uniforms.uBoost.value = activeBoost;
 
@@ -1227,6 +1568,40 @@ export function updateRegistration(
     ? 1.0
     : 0.92 + 0.08 * Math.sin(animT * 2.2) + activeBoost * 0.28;
   reg.goldGlow.color.set("#ffbf5e").multiplyScalar(goldPulse);
+
+  reg.updateScrollCarpet(
+    reg.state.smoothedUnroll,
+    reg.state.smoothedDrop,
+    animT,
+    reduced,
+    live.domWidthPx ?? 475,
+  );
+
+  // Switch seamlessly between horizontal desktop framing and vertical mobile 3D composition
+  if (live.portrait) {
+    const mInlet = reg.getInletLocal(true);
+    reg.leftCollar.position.set(mInlet.x + 0.14, mInlet.y, mInlet.z);
+    reg.leftGlowRing.position.set(mInlet.x + 0.02, mInlet.y, mInlet.z);
+    reg.scrollGroup.position.set(0, 1.95, 0);
+    const botMachineY = reg.scrollGroup.position.y + reg.state.botY;
+    reg.printer.position.set(-0.22, botMachineY - 3.65, 0.18);
+    reg.printer.rotation.y = -0.14;
+    reg.desktopBridgeGroup.visible = false;
+    reg.mobileBridgeGroup.visible = true;
+    reg.mobileFeedGroup.position.set(0, botMachineY, 0);
+    // Keep anchor world Y current after scrollGroup & printer repositioned
+    reg.carpetTopLeftLocal.y = reg.scrollGroup.position.y + 2.38 - 0.18;
+    reg.carpetBottomRightLocal.y = botMachineY + 0.18;
+  } else {
+    const dInlet = reg.getInletLocal(false);
+    reg.leftCollar.position.set(dInlet.x + 0.16, dInlet.y, dInlet.z);
+    reg.leftGlowRing.position.set(dInlet.x + 0.02, dInlet.y, dInlet.z);
+    reg.scrollGroup.position.set(-4.35, -0.55, 0.05);
+    reg.printer.position.set(2.95, -0.45, 0.2);
+    reg.printer.rotation.y = -0.32;
+    reg.desktopBridgeGroup.visible = true;
+    reg.mobileBridgeGroup.visible = false;
+  }
 
   reg.updateReceiptGeometry(reg.state.smoothedFeed, animT, reduced);
   reg.root.updateMatrixWorld(true);

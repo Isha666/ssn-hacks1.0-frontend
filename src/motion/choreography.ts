@@ -1,3 +1,9 @@
+export const SECTION_ANCHORS = {
+  tracks: { x: 29.5, y: -5.8, z: -11.5 },
+  timeline: { x: 49.5, y: -13.2, z: -25.0 },
+  registration: { x: 71.5, y: -21.6, z: -40.5 },
+} as const;
+
 export const clamp = (value: number, min = 0, max = 1) =>
   Math.max(min, Math.min(max, value));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -31,6 +37,8 @@ export const timelineStop = (index: number) =>
   1.58 + (0.18 + Math.max(0, Math.min(5, index)) * 0.128) * 0.56;
 export const registrationProgress = (progress: number) =>
   clamp((progress - 2.14) / 0.56);
+export const registrationUnroll = (progress: number) =>
+  smooth(2.1, 2.34, progress);
 export const registrationStop = 2.42;
 
 // Piecewise scroll mapping keeps Hero-Timeline distances intact and adds 152svh for Registration.

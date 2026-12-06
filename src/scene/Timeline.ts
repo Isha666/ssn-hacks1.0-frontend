@@ -3,6 +3,7 @@ import type { EventMilestone } from "../content/event";
 import type { Finishes } from "./builders";
 import { mesh } from "./builders";
 import {
+  SECTION_ANCHORS,
   indiaClockAngles,
   smooth,
   timelineFocus,
@@ -159,7 +160,11 @@ export function createTimeline(
   milestones: readonly EventMilestone[],
 ) {
   const root = new T.Group();
-  root.position.set(54, 0, -1.5);
+  root.position.set(
+    SECTION_ANCHORS.timeline.x,
+    SECTION_ANCHORS.timeline.y,
+    SECTION_ANCHORS.timeline.z,
+  );
   const machine = new T.Group();
   root.add(machine);
 
@@ -519,6 +524,21 @@ export function createTimeline(
     cableCore,
     machine,
   );
+  // Handoff coupler ring at exitEnd so bridge spline overlaps with zero gap
+  const outletCoupler = new T.Group();
+  outletCoupler.position.copy(exitEnd);
+  outletCoupler.quaternion.setFromUnitVectors(
+    new T.Vector3(0, 0, 1),
+    outgoing.getTangentAt(1),
+  );
+  const couplerSleeve = mesh(
+    new T.CylinderGeometry(0.088, 0.088, 0.24, 16),
+    cubeChrome,
+    outletCoupler,
+  );
+  couplerSleeve.rotation.x = Math.PI / 2;
+  mesh(new T.TorusGeometry(0.1, 0.022, 8, 20), glow, outletCoupler);
+  machine.add(outletCoupler);
 
   // =========================================================================
   // ENGINEERED 3D CONTAINMENT CUBE (8 chrome spheres + 12 beams + inner network)
@@ -647,6 +667,7 @@ export function createTimeline(
     hands,
     rearGears,
     cubeGroup,
+    outletCoupler,
     outerNodes,
     nodeRimMat,
     pulseMat,
@@ -673,10 +694,13 @@ export function updateTimeline(
   timeline.root.visible = visible;
   if (!visible) return;
 
-  timeline.root.position.set(54, 0, -1.5);
-  const exit = smooth(0.84, 1, local);
+  timeline.root.position.set(
+    SECTION_ANCHORS.timeline.x,
+    SECTION_ANCHORS.timeline.y,
+    SECTION_ANCHORS.timeline.z,
+  );
   timeline.machine.scale.setScalar(scale);
-  timeline.machine.rotation.y = 0.018 * exit;
+  timeline.machine.rotation.y = 0;
 
   // Align each milestone band upright facing +Z when selected
   const milestonePosition = timelineFocus(local);
@@ -708,10 +732,11 @@ export function updateTimeline(
     ? 0.85
     : 0.68 + 0.28 * Math.sin(animT * 1.8);
 
-  const exitCable = smooth(0.76, 0.94, local);
+  const exitCable = smooth(0.62, 0.78, local);
   for (const pipe of timeline.outPipes) {
     const geo = (pipe as T.Mesh).geometry;
     geo.setDrawRange(0, Math.floor(geo.index!.count * exitCable));
   }
+  timeline.outletCoupler.visible = exitCable >= 0.98;
   timeline.root.updateMatrixWorld(true);
 }

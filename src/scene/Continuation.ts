@@ -266,6 +266,7 @@ export function continuation(f: Finishes) {
     })),
     spirals = [0, 1, 2].map(() => ({
       x: 0,
+      z: 0,
       top: 0,
       bottom: 0,
       radius: 1,
@@ -277,7 +278,7 @@ export function continuation(f: Finishes) {
     return out.set(
       sp.x + Math.cos(a) * sp.radius,
       mix(sp.top, sp.bottom, t),
-      Math.sin(a) * sp.radius,
+      sp.z + Math.sin(a) * sp.radius,
     );
   };
 
@@ -289,11 +290,10 @@ export function continuation(f: Finishes) {
   const layout = (o: {
     /** World point where the conduit leaves Registration. */
     start: T.Vector3;
-    /** Registration's camera shot, where the ride begins. */
-    startFraming: { position: T.Vector3; aim: T.Vector3 };
     /** Column the stations stand on, the reference height and their scale. */
     x: number;
     y: number;
+    z: number;
     scale: number;
     /** The prize shot's camera relation, reused at every station. */
     relation: {
@@ -309,24 +309,26 @@ export function continuation(f: Finishes) {
       p = o.scale,
       s = p * 1.08,
       px = o.x,
+      z0 = o.z,
       // Forge and signal loop share a column; the oracle swaps sides with its copy.
       shift = portrait ? 0 : 5.6,
       xs = [px, px - shift, px],
       ys = [1, 2, 3].map((i) => o.y - i * Math.max(17.5 * p, 14)),
       radii = [3.7, 4.6, 3.6];
     stations.forEach((station, i) => {
-      station.position.set(xs[i], ys[i], 0);
+      station.position.set(xs[i], ys[i], z0);
       station.scale.setScalar(s);
       station.updateMatrixWorld(true);
       Object.assign(spirals[i], {
         x: xs[i],
+        z: z0,
         top: ys[i] + 4.2 * s,
         bottom: ys[i] - 3.15 * s,
         radius: radii[i] * s,
         scale: s,
       });
     });
-    const at = (x: number, y: number, z: number) => new T.Vector3(x, y, z),
+    const at = (x: number, y: number, z: number) => new T.Vector3(x, y, z0 + z),
       points = [
         o.start.clone(),
         o.start.clone().add(new T.Vector3(0.9 * s, -0.25 * s, 0.35 * s)),
@@ -391,19 +393,18 @@ export function continuation(f: Finishes) {
       anchors[i + 1] = best;
     });
     anchors[0] = 0;
-    // Ride from Registration's shot to each station at the prize shot's relation.
-    framing[0].position.copy(o.startFraming.position);
-    framing[0].aim.copy(o.startFraming.aim);
+    // Each station is framed at the prize shot's relation; the ride starts from
+    // Registration's live shot (see cameraAt).
     const r = o.relation;
     xs.forEach((x, i) => {
       const offset = i === 1 ? -r.toStation : r.toStation,
         // Phones keep the sculpture in the upper half, above the copy.
         lift = o.phone ? 3.8 : portrait ? 2.6 : 0;
-      framing[i + 1].aim.set(x + offset, ys[i] + r.aimHeight - lift, 0);
+      framing[i + 1].aim.set(x + offset, ys[i] + r.aimHeight - lift, z0);
       framing[i + 1].position.set(
         x + offset,
         ys[i] + r.eyeHeight - lift,
-        r.distance,
+        z0 + r.distance,
       );
     });
   };
@@ -416,6 +417,12 @@ export function continuation(f: Finishes) {
     position: T.Vector3,
     aim: T.Vector3,
   ) => {
+    // The first leg starts from Registration's own shot, which the caller has just
+    // placed in position and aim, so the ride never jumps however that shot is framed.
+    if (travel < 1) {
+      framing[0].position.copy(position);
+      framing[0].aim.copy(aim);
+    }
     const i = Math.min(2, Math.floor(clamp(travel, 0, 3))),
       e = clamp(travel - i),
       anchor = line.curve.getPointAt(mix(anchors[i], anchors[i + 1], e)),
