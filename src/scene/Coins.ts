@@ -8,9 +8,9 @@ export function floatingCoins(count: number) {
     rand = random(771),
     dummy = new T.Object3D();
   const finish = new T.MeshStandardMaterial({
-    color: "#c79847",
+    color: "#c8a351",
     emissive: "#d39d4a",
-    emissiveIntensity: 0.12,
+    emissiveIntensity: 0.06,
     metalness: 0.7,
     roughness: 0.38,
     transparent: true,
@@ -19,9 +19,9 @@ export function floatingCoins(count: number) {
     envMapIntensity: 0.6,
   });
   const edge = new T.MeshStandardMaterial({
-    color: "#ffe3a1",
+    color: "#efd08a",
     emissive: "#ffd78a",
-    emissiveIntensity: 0.26,
+    emissiveIntensity: 0.08,
     metalness: 0.55,
     roughness: 0.4,
     transparent: true,
@@ -31,7 +31,7 @@ export function floatingCoins(count: number) {
   const geometry = new T.CylinderGeometry(1, 1, 0.16, 28, 1);
   geometry.rotateX(Math.PI / 2);
   const body = new T.InstancedMesh(geometry, finish, count),
-    rimGeometry = new T.TorusGeometry(0.9, 0.048, 6, 28);
+    rimGeometry = new T.TorusGeometry(0.9, 0.035, 6, 28);
   rimGeometry.translate(0, 0, 0.09);
   const rims = new T.InstancedMesh(rimGeometry, edge, count);
   const glyph = (glyphs as Record<string, { d: string }>)["₹"];
@@ -65,7 +65,7 @@ export function floatingCoins(count: number) {
     angle: rand() * Math.PI * 2,
     radius: 3.6 + rand() * 5.2,
     depth: -5.8 + rand() * 7.4,
-    scale: 0.15 + rand() * 0.19,
+    scale: 0.12 + rand() * 0.16,
     speed: 0.1 + rand() * 0.13,
     position: new T.Vector3(),
   }));
@@ -103,7 +103,7 @@ export function floatingCoins(count: number) {
     if (!wasVisible) seeds.forEach((seed) => seed.position.copy(start));
     wasVisible = true;
     finish.opacity = edge.opacity =
-      T.MathUtils.smoothstep(launch, 0, 0.18) * 0.94;
+      T.MathUtils.smoothstep(launch, 0, 0.18) * 0.86;
     seeds.forEach((seed, i) => {
       const age = T.MathUtils.clamp(
           (launch - (i / count) * 0.35) / (1 - (i / count) * 0.35),
@@ -149,7 +149,7 @@ export function floatingCoins(count: number) {
       dummy.position.copy(seed.position);
       dummy.rotation.set(
         Math.sin(a) * 0.4,
-        Math.sin(a + time * 0.36) * 1.18,
+        a + time * 0.23,
         seed.angle + time * 0.12,
       );
       const coinSize =
