@@ -2,6 +2,10 @@
 
 The hero and About experience for SSN Hacks 1.0: a suspended chrome spiral and glass world, opening into four independent fact cards around a continuous luminous thread. This is the new React implementation; the unrelated coding-club website and portfolio animation are excluded.
 
+## Before building or prompting an AI
+
+Read the [animation build specification](docs/ANIMATION-BUILD-SPEC.md). It explains the intended experience and how to construct every mechanism, continuous pipe/camera handoff, interaction and responsive fallback. Its final section contains a ready-to-use coding-assistant prompt. [AGENTS.md](AGENTS.md) makes it the required starting point for animation work. Implemented scenes and future plans are explicitly separated.
+
 ## Run locally
 
 Use Node 24 and pnpm 10.24.0, matching packageManager and the committed lockfile.
@@ -48,8 +52,9 @@ Browser checks cover desktop, laptop, portrait/landscape tablet, phone and phone
 
 ## Team references
 
+- [Canonical animation construction guide](docs/ANIMATION-BUILD-SPEC.md)
 - [Frontend stack and implementation handoff](docs/FRONTEND-HANDOFF.md)
-- [Word handoff](docs/SSN-Hacks-Frontend-Handoff.docx)
+- [Original planning Word handoff](docs/SSN-Hacks-Frontend-Handoff.docx) — historical; the canonical build specification governs current implementation.
 - [Approved storyboard and motion plan](docs/storyboard/README.md)
 - [Contribution and merge guide](CONTRIBUTING.md)
 
@@ -58,3 +63,7 @@ Confirmed event facts: 9–10 January 2027, 24 hours, 30 finalist teams and up t
 ## Team commits and branches
 
 Use section names for branches and `feat:`, `fix:` or `remove:` for commits. See [the contribution workflow](CONTRIBUTING.md) and [the Word guide](docs/TEAM-GIT-GUIDE.docx).
+
+## CI and merge protection
+
+[The CI guide](docs/CI-PIPELINE.md) explains the required PR checks, documentation-only fast path, full frontend/browser checks, and lead/admin review exemption. CI validates changes; it does not deploy the site.

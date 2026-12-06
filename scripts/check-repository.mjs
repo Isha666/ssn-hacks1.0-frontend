@@ -32,4 +32,4 @@ if (frontend) {
   }
 }
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `frontend=${frontend}\n`);
-console.log(frontend ? 'Repository valid; all frontend checks are required.' : 'Repository valid; documentation only. No frontend build exists yet.');
+console.log(frontend ? 'Repository valid; frontend detected. CI scope determines additional checks.' : 'Repository valid; documentation only. No frontend build exists yet.');
