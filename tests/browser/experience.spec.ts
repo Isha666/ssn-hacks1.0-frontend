@@ -51,7 +51,7 @@ for (const viewport of viewports)
       "true",
     );
     const navMenuToggle = page.locator(".nav-menu-toggle");
-    const clickNavSection = async (name: "About" | "Prizes") => {
+    const clickNavSection = async (name: "About" | "Brochure" | "Prizes") => {
       if (await navMenuToggle.isVisible()) {
         await navMenuToggle.click();
         await page
@@ -106,7 +106,7 @@ for (const viewport of viewports)
     await expect(
       page.getByRole("heading", { name: "A national student hackathon." }),
     ).toBeVisible();
-    for (const selector of [".section-description", ".brochure-actions"]) {
+    for (const selector of [".section-description"]) {
       const box = await page.locator(selector).boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width, selector).toBeLessThanOrEqual(
@@ -129,10 +129,20 @@ for (const viewport of viewports)
       .map(Number);
     expect(Math.abs(source[0])).toBeLessThan(1);
     expect(Math.abs(source[1])).toBeLessThan(1);
+    await page.screenshot({ path: info.outputPath("description.png") });
+    await clickNavSection("Brochure");
+    await expect(page.locator(".stage")).toHaveAttribute(
+      "data-progress",
+      /0.89[789]/,
+    );
+    await expect(page.locator(".brochure-actions")).toBeInViewport({
+      ratio: 0.99,
+    });
     for (const path of await page.locator(".brochure-mounts path").all())
       await expect(path).toHaveAttribute("d", /^M /);
-    await page.screenshot({ path: info.outputPath("description.png") });
+    await page.screenshot({ path: info.outputPath("book.png") });
     await clickNavSection("Prizes");
+
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
       "prizes",
@@ -164,9 +174,10 @@ test("brochure opens on the description thread, restores focus and passes access
       top:
         (document.querySelector(".journey-split") as HTMLElement).offsetTop *
         position,
+
       behavior: "instant",
     });
-  }, journeyScrollPosition(0.845));
+  }, journeyScrollPosition(0.898));
   await page
     .getByRole("button", { name: "View brochure", exact: true })
     .click();
@@ -400,12 +411,16 @@ test("helix descent leads into an early coin transition and a staged prize assem
   await expect
     .poll(async () => Number(await canvas.getAttribute("data-helix-turn")))
     .toBeLessThan(-4.7);
-  await scroll(0.865);
+  await scroll(0.932);
+  await expect(canvas).toHaveAttribute("data-stand-build", "0.000");
+  const completedChain = await canvas.getAttribute("data-chain-links");
+  await scroll(0.935);
+  await expect(canvas).toHaveAttribute("data-chain-links", completedChain!);
   await expect
     .poll(async () => Number(await canvas.getAttribute("data-scene-warmth")))
     .toBeGreaterThan(0.5);
   await expect(canvas).toHaveAttribute("data-coins-visible", "false");
-  await scroll(0.945);
+  await scroll(0.947);
   await expect
     .poll(async () => Number(await canvas.getAttribute("data-prize-opened")))
     .toBeGreaterThan(0.4);
@@ -478,7 +493,7 @@ test("brochure entry reuses warmed shaders without requesting the PDF", async ({
   const count = await page
     .locator(".webgl canvas")
     .getAttribute("data-shader-programs");
-  await scroll(0.845);
+  await scroll(0.898);
   await expect(page.locator(".webgl canvas")).toHaveAttribute(
     "data-shader-programs",
     count!,
@@ -486,6 +501,21 @@ test("brochure entry reuses warmed shaders without requesting the PDF", async ({
   await expect(
     page.getByRole("button", { name: "View brochure", exact: true }),
   ).toBeVisible();
+  const canvas = page.locator(".webgl canvas");
+  const inlet = page.locator(".brochure-mounts path").first();
+  const before = await inlet.getAttribute("d");
+  await scroll(0.985);
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-chain-links")))
+    .toBeGreaterThan(15);
+  await expect(inlet).not.toHaveAttribute("d", before!);
+  await scroll(0.898);
+  await expect(
+    page.getByRole("button", { name: "View brochure" }),
+  ).toBeInViewport();
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-chain-links")))
+    .toBeLessThan(10);
   expect(requests).toEqual([]);
 });
 

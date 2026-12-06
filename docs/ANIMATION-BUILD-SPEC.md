@@ -91,7 +91,7 @@ The pipe is an actual relationship between mechanisms. It does not end in empty 
 5. Reveal only the portion the visitor has reached. The current `createThread().setReveal()` changes draw ranges, markers and its leading head. Never reveal the whole future route on first load.
 6. Keep completed cable behind the camera visible when it lies in the frustum. Keep the previous mechanism secondary in the distance during the handoff; do not make it vanish to conceal a bad join.
 
-The current master thread is in [builders.ts](../src/scene/builders.ts), with shader-deformed `umbilical()` inlet/outlet connectors in [Magic.ts](../src/scene/Magic.ts). Keep the existing helix/crown/base attachment chain. The brochure's SVG mounts project real, already-revealed wire samples into screen space and connect to the book's top/bottom spine clasps. Recompute their layout only when progress, viewport or inspection changes. Choose nearby visible samples; a mount must not reach to undrawn wire or cross the paragraph on a phone.
+The current master thread is in [builders.ts](../src/scene/builders.ts), with shader-deformed `umbilical()` inlet/outlet connectors in [Magic.ts](../src/scene/Magic.ts). Keep the existing helix/crown/base attachment chain. The brochure's SVG mounts project the pipe endpoint and gold chain origin into screen space and connect to the book's top/bottom spine clasps. Recompute their layout only when progress, viewport or inspection changes.
 
 ### Follow the same route
 
@@ -136,11 +136,11 @@ These values come from [choreography.ts](../src/motion/choreography.ts) and [Exp
 | 0.64–0.72 | Cage ribs gently flare. Retain the glass world; do not shatter/remove it unexpectedly. |
 | 0.70–0.84 | Helix surface erodes into particles while the globe recedes and stays visible. |
 | 0.76–0.925 | The thinner master conduit draws forward progressively. |
-| 0.775–0.935 | Description/brochure visibility envelope; fully readable around 0.82–0.89. |
-| 0.80–0.865 | Book opens with scroll. Its action label rises/fades in as it opens. |
-| 0.77–0.955 | Environment gradually changes from lavender/teal to amber/orange before arrival. |
-| 0.84–0.935 | Camera follows the master cable toward the prize apparatus. |
-| 0.855–0.95 | Sideways amber pixel-grid threshold. |
+| 0.775–0.86 | About description with a reading plateau at 0.82–0.846. |
+| 0.846–0.935 | Rose brochure station. Open at 0.871–0.89 and close at 0.916–0.935. |
+| 0.91–0.955 | Rose gives way to amber. |
+| 0.846–0.945 | Camera follows the cable with a reading stop at 0.88–0.911. |
+| 0.846–0.881 | Rose petals sweep in as About fades. The silk bows between pinned clasps. Pause and reduced motion stop ambient drift. |
 | 0.875–0.925 | Atmospheric motes/wisps and thread dust fade away; stars also stop before Prizes. |
 | 0.918 + 0.004 × numeral index | Each prize glyph begins its staggered drop, over a 0.043 progress span. |
 | 0.935–0.955 | Pedestal lids open/retract and the laurel unfolds. |
@@ -195,13 +195,9 @@ On exit, the helix—not the whole source globe—spatially erodes into seeded p
 
 ## 8. Brochure: a book mounted into the route
 
-The latest implementation intentionally replaces the older storyboard's loose buttons with a larger book station. Use `.folio-shell`, `.folio-object`, covers, pages, spine, clasps and `.brochure-mounts` in the existing UI/CSS. This is simulated 3D for efficiency; it does not need another WebGL canvas or a heavy page-turn library.
+The Brochure navigation link and #brochure open a dedicated pink section at 0.898. The CSS cover hinges around a silk bookmark with gold clasps at both ends. The foil rosette is inline SVG. View and Download are HTML controls on the inner page. Keep the book open in the WebGL fallback.
 
-At entry the book is closed. Scroll rotates its cover about the actual spine, revealing a pale inner page and a second page/cover. Use perspective, `preserve-3d`, explicit transform origins and back-face treatment. The top and bottom spine clasps connect to nearby visible positions on the real conduit. The pipe continues toward Prizes on the other side. It must read as a connected appliance, not an unrelated PDF icon floating beside the route.
-
-The book opens during the description reading window, then “View brochure” appears. Keep View and Download real HTML controls with stable hit areas and accessible names. The page's decorative lettering is not the button's accessible label. Keep the opening reversible with scroll. Do not make a hover animation compete with the scroll rotation.
-
-Project the existing wire into screen coordinates for its two mount curves. Choose samples that have already been drawn and keep those curves out of the description. On small screens, place the book below the paragraph, leave room for its open cover, and preserve controls above the motion/inspection bar. Do not only check the closed shell's bounds; inspect the fully opened silhouette too.
+Project the center of the camera-facing spread from thread.pointAt(0.65). Retract the pipe to 0.20625 during entry, matching its last rendered tube segment. Project that endpoint and chainStart onto the screen. Connect them through the bottom and top clasps with gradient satin curves. Build the gold chain along a cubic curve to the prize socket using alternating oval torus instances. Reveal the first links at 0.872–0.89 and the rest at 0.91–0.932. Reproject during inspection and throughout Prizes. Close and shrink the book as the camera leaves. Keep the attachments in place on reverse scroll.
 
 Clicking opens a native dialog containing the real PDF, labelled sponsorship brochure. Fetch it only after the explicit View/Download action. Offer close, download and new-tab alternatives; Escape closes and focus returns to the opening control. Scrolling through this section must never fetch or rasterize the 4.7 MB PDF. Reduced-motion/WebGL-off users still get usable links.
 
@@ -215,7 +211,7 @@ As the visitor approaches, warm the entire environment before the reading stop. 
 
 The pendant glyphs exchange angular impulses when adjacent shapes touch. The existing solver uses a 1/120-second fixed step, gravity, damping, bounded angles, shape overlap/contact resolution and restitution. Only the outer ends receive a restrained drive to sustain the apparatus. Do not replace the whole mechanism with unrelated sine waves that pass through each other. Freeze it while paused/reduced; reset consistently when scrolling back before assembly.
 
-**Prize background is currency only.** Before arrival, fade/disable motes, wisps, stars and conduit dust. Keep the silver cable and its steady amber core, but no yellow glitter field or particle trail. Coins rise from the opening pedestal, then spread around the stand. Use the current three instanced meshes for bodies, rims and rupee marks, 42 desktop/24 phone coins, shared materials and seeded positions.
+**Prize background is currency only.** Before arrival, fade/disable motes, wisps, stars and conduit dust. Keep the gold links and their steady highlights, but no yellow glitter field or particle trail. Coins rise from the opening pedestal, then spread around the stand. Use the current three instanced meshes for bodies, rims and rupee marks, 66 laptop and desktop/42 tablet/24 phone coins, shared materials and seeded positions.
 
 Scroll changes the coin field's phase and transient curvature/stretch, so the field bends with the travel rather than remaining a rigid ring. Damp the impulse and clamp it; scroll must not explode or permanently scatter the coins. Pointer attraction affects the leading group more strongly and follows with a lag; other coins continue their surrounding field. Never attach every coin exactly to the cursor. On touch, scroll and direct controls are sufficient.
 
@@ -333,7 +329,7 @@ Use this pattern for new boundaries:
 | --- | --- | --- |
 | Hero → About | Camera descends; helix and cards turn together through a woven membrane. | Supported source, helix axis, first outgoing connector. |
 | Facts → Brochure | Helix erodes into particles; thinner wire is drawn; book unfolds at its mount. | Glass world recedes, paragraph is readable, wire never jumps. |
-| Brochure → Prizes | Camera follows revealed cable through a sideways pixel threshold; amber warms early. | Book completes its exit; cable meets prize fitting; particles cease before coin field. |
+| Brochure → Prizes | Gold links assemble as the book closes. A brief blur and pink-to-gold lighting sweep lead into the stand, which builds after 0.932. | Book completes its exit; cable meets prize fitting; particles cease before coin field. |
 | Prizes → Tracks, planned | Coin field bends/settles back to the prize volume; curved web opens around the wall inlet. | Conduit and two grounded mechanisms; no coins copied into every later section. |
 | Tracks → Timeline | Gallery outlet feeds the roller axle; the frame resolves around the rollers and clock. | Matched cable ports, eased exit camera, scroll state and cyan-to-coral color interpolation. |
 | Timeline → Registration, planned | Axle outlet flows into tube; lattice resolves and flexible sheet unfurls. | Actual tube connection, no blackout, calm color shift to mint. |

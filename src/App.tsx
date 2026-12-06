@@ -218,13 +218,16 @@ export default function App() {
                   ? "timeline-fallback"
                   : hash === "registration"
                     ? "registration-fallback"
-                    : "facts",
+                    : hash === "brochure"
+                      ? "brochure-station"
+                      : "facts",
         );
         if (fallback && (hash === "timeline" || hash === "registration")) {
           fallback.inert = false;
           fallback.setAttribute("aria-hidden", "false");
         }
         fallback?.scrollIntoView({ behavior: "instant" });
+
         return;
       }
       ScrollTrigger.refresh();
@@ -234,16 +237,19 @@ export default function App() {
       // Navbar routes enter at the relevant threshold instead of flying through every chapter.
       const entry =
         hash === "prizes"
-          ? 0.86
-          : hash === "tracks"
-            ? 1.01
-            : hash === "timeline"
-              ? 1.57
-              : hash === "registration"
-                ? 2.08
-                : hash === "about" && progress === stops.about
-                  ? 0.08
-                  : progress;
+          ? 0.913
+          : hash === "brochure"
+            ? 0.86
+            : hash === "tracks"
+              ? 1.01
+              : hash === "timeline"
+                ? 1.57
+                : hash === "registration"
+                  ? 2.08
+                  : hash === "about" && progress === stops.about
+                    ? 0.08
+                    : progress;
+
       if (!reduced && entry !== progress) {
         window.scrollTo({
           top: top + Math.max(1, range) * journeyScrollPosition(entry),
@@ -387,12 +393,36 @@ export default function App() {
           c.timeline = 1;
           c.registration = 1;
         }
-        for (const node of [description.current, brochure.current]) {
-          if (node) {
-            node.inert = c.description < 0.3;
-            node.setAttribute("aria-hidden", String(c.description < 0.3));
-          }
-        }
+        const rose = smooth(0.846, 0.869, p) * (1 - smooth(0.918, 0.959, p));
+        el.style.setProperty("--rose", String(rose));
+        el.style.setProperty("--arrival", String(smooth(0.846, 0.881, p)));
+        el.style.setProperty(
+          "--cover-visible",
+          String(failed ? 1 : smooth(0.855, 0.868, p)),
+        );
+        el.style.setProperty(
+          "--prize-crossing",
+          String(
+            failed || reduced
+              ? 0
+              : smooth(0.911, 0.925, p) * (1 - smooth(0.927, 0.942, p)),
+          ),
+        );
+        el.style.setProperty(
+          "--gold-wash",
+          String(
+            failed ? 0 : smooth(0.914, 0.951, p) * (1 - smooth(0.965, 1, p)),
+          ),
+        );
+        el.dataset.petals = String(rose > 0 && !failed);
+        el.style.setProperty(
+          "--book-visible",
+          String(failed ? 1 : smooth(0.846, 0.856, p)),
+        );
+        if (description.current)
+          description.current.inert = c.description < 0.3;
+        if (brochure.current)
+          brochure.current.inert = !failed && (p < 0.884 || p > 0.916);
         if (pagination.current) pagination.current.inert = c.cards < 0.3;
         el.style.setProperty("--hero", String(c.hero));
         el.style.setProperty("--about", String(c.about));
@@ -416,7 +446,12 @@ export default function App() {
         });
         setQuestion(Math.round(faqPhase(model.current.after)));
         el.style.setProperty("--description", String(c.description));
-        el.style.setProperty("--folio-open", String(smooth(0.8, 0.865, p)));
+        el.style.setProperty(
+          "--folio-open",
+          String(
+            failed ? 1 : smooth(0.871, 0.89, p) * (1 - smooth(0.916, 0.935, p)),
+          ),
+        );
         el.style.setProperty("--cards", String(c.cards));
         // 912svh of journey above the split, 600svh of continuation below it.
         el.style.setProperty(
@@ -436,15 +471,18 @@ export default function App() {
                 ? "submit"
                 : p < 0.17
                   ? "home"
-                  : p < 0.94
+                  : p < 0.86
                     ? "about"
-                    : p < 1.02
-                      ? "prizes"
-                      : p < 1.58
-                        ? "tracks"
-                        : p < 2.14
-                          ? "timeline"
-                          : "registration";
+                    : p < 0.935
+                      ? "brochure"
+                      : p < 1.02
+                        ? "prizes"
+                        : p < 1.58
+                          ? "tracks"
+                          : p < 2.14
+                            ? "timeline"
+                            : "registration";
+
         el.dataset.chapter = current;
         if (sectionRef.current !== current) {
           sectionRef.current = current;
@@ -599,6 +637,7 @@ export default function App() {
   }, [navigateAfter]);
   useEffect(() => {
     if (
+      location.hash === "#brochure" ||
       location.hash === "#about" ||
       location.hash === "#prizes" ||
       location.hash === "#tracks" ||
@@ -609,15 +648,18 @@ export default function App() {
         id = setTimeout(
           () =>
             navigate(
-              key === "about"
-                ? stops.about
-                : key === "tracks"
-                  ? trackStop(0)
-                  : key === "timeline"
-                    ? timelineStop(2)
-                    : key === "registration"
-                      ? registrationStop
-                      : stops.prizes,
+              key === "brochure"
+                ? stops.brochure
+                : key === "about"
+                  ? stops.about
+                  : key === "tracks"
+                    ? trackStop(0)
+                    : key === "timeline"
+                      ? timelineStop(2)
+                      : key === "registration"
+                        ? registrationStop
+                        : stops.prizes,
+
               key,
             ),
           180,
@@ -677,6 +719,17 @@ export default function App() {
               }}
             >
               About
+            </a>
+            <a
+              href="#brochure"
+              aria-current={section === "brochure" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                setMenuOpen(false);
+                navigate(stops.brochure, "brochure");
+              }}
+            >
+              Brochure
             </a>
             <a
               href="#prizes"
@@ -780,6 +833,17 @@ export default function App() {
             }}
           >
             About
+          </a>
+          <a
+            href="#brochure"
+            aria-current={section === "brochure" ? "location" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              navigate(stops.brochure, "brochure");
+            }}
+          >
+            Brochure
           </a>
           <a
             href="#prizes"
@@ -972,54 +1036,6 @@ export default function App() {
                 solutions in 24 hours.
               </p>
             </div>
-            <svg className="brochure-mounts" aria-hidden="true">
-              <path className="book-inlet" />
-              <path className="book-outlet" />
-            </svg>
-            <div className="brochure-actions" ref={brochure}>
-              <div className="folio-shell">
-                <span className="folio-object" aria-hidden="true">
-                  <span className="folio-back" />
-                  <span className="folio-pages" />
-                  <span className="folio-interior">
-                    <b>
-                      MAKE IT
-                      <br />
-                      IMPOSSIBLE.
-                    </b>
-                    <small>24 HOURS. ONE EXTRAORDINARY BUILD.</small>
-                  </span>
-                  <span className="folio-cover">
-                    <span>SSN HACKS 1.0</span>
-                    <strong>
-                      THE
-                      <br />
-                      BROCHURE
-                    </strong>
-                    <i>9–10 JAN 2027</i>
-                  </span>
-                  <span className="folio-binding" />
-                  <span className="folio-clasp folio-clasp-top" />
-                  <span className="folio-clasp folio-clasp-bottom" />
-                </span>
-                <button
-                  className="folio-button"
-                  aria-label="View brochure"
-                  onClick={() => open("brochure")}
-                >
-                  <span className="folio-open-label">
-                    View brochure <span aria-hidden="true">↗</span>
-                  </span>
-                </button>
-              </div>
-              <a
-                className="pill outline download"
-                href={event.brochureUrl!}
-                download
-              >
-                Download PDF
-              </a>
-            </div>
             <div id="facts" className="semantic-facts">
               <h3>Pitch online. Build at SSN.</h3>
               <ul>
@@ -1032,6 +1048,102 @@ export default function App() {
               </ul>
             </div>
           </section>
+          <div
+            id="brochure-station"
+            role="region"
+            aria-label="Brochure"
+            ref={brochure}
+            inert
+          >
+            <div
+              className="petals"
+              aria-hidden="true"
+              data-paused={paused || reduced}
+            >
+              {Array.from({ length: 32 }, (_, i) => (
+                <i
+                  key={i}
+                  style={{
+                    left: ((i * 61.8) % 100) + "%",
+                    top: ((i * 39.3 + i * i * 1.17) % 100) + "%",
+                    width: 8 + ((i * 7) % 19),
+                    animationDelay: -i * 1.39 + "s",
+                    animationDuration: 6 + (i % 6) + "s",
+                  }}
+                />
+              ))}
+            </div>
+            <svg className="brochure-mounts" aria-hidden="true">
+              <path />
+              <path />
+              <circle r="5" />
+              <circle r="5" />
+              <defs>
+                <linearGradient
+                  id="satin"
+                  x1="0"
+                  y1="0"
+                  x2="0.2"
+                  y2="1"
+                  gradientUnits="objectBoundingBox"
+                >
+                  <stop stopColor="#cd578a" stopOpacity=".28" />
+                  <stop offset=".24" stopColor="#fa93b6" />
+                  <stop offset=".39" stopColor="#ffe1d9" />
+                  <stop offset=".57" stopColor="#bc366c" />
+                  <stop offset=".82" stopColor="#76103d" stopOpacity=".45" />
+                  <stop offset="1" stopColor="#ef8bb3" stopOpacity=".35" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div className="brochure-actions">
+              <div className="leaf right-leaf">
+                <span className="edition-line">SSN HACKS 1.0</span>
+                <h2>
+                  Sponsorship
+                  <br />
+                  brochure
+                </h2>
+                <button onClick={() => open("brochure")}>
+                  View brochure <span aria-hidden="true">↗</span>
+                </button>
+                <a href={event.brochureUrl!} download>
+                  Download PDF
+                </a>
+              </div>
+              <div className="turn-leaf" aria-hidden="true">
+                {["front", "verso"].map((face) => (
+                  <div className={"leaf foil " + face} key={face}>
+                    <span className="edition-line">SSN HACKS 1.0</span>
+                    <svg viewBox="-90 -90 180 180">
+                      <circle r="79" />
+                      <circle r="75" strokeDasharray="1 3" />
+                      {Array.from({ length: 18 }, (_, i) => (
+                        <ellipse
+                          key={i}
+                          rx="29"
+                          ry="70"
+                          transform={`rotate(${i * 10})`}
+                        />
+                      ))}
+                      <path
+                        fill="currentColor"
+                        d="M0 -27 Q2 -2 22 0 Q2 2 0 27 Q-2 2 -22 0 Q-2 -2 0 -27"
+                      />
+                    </svg>
+                    <span>
+                      {face === "front" ? "Brochure" : "9–10 January 2027"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="silk" aria-hidden="true">
+                <i>✦</i>
+                <i>✦</i>
+              </div>
+            </div>
+          </div>
+          <div className="prize-crossing" aria-hidden="true" />
           <section
             className="prize-ui"
             ref={prizes}

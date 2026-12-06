@@ -21,7 +21,7 @@ export function atmosphere() {
     },
     vertexShader:
       "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}",
-    fragmentShader: `varying vec2 vUv;uniform float time,aspect,warmth,mint;${noiseGLSL}void main(){vec2 p=vUv;float n=fbm(vec3(p*vec2(aspect,1.)*3.,time*.018));vec3 baseNavy=vec3(.019,.018,.04);vec3 regMintBase=vec3(.014,.032,.038);vec3 c=mix(mix(baseNavy,vec3(.055,.026,.008),warmth),regMintBase,mint);float g=exp(-length((p-vec2(.87,.23))*vec2(2.,1.5))*3.);float h=exp(-length((p-vec2(.1,.1))*vec2(1.5,2.))*3.);vec3 gCol=mix(mix(vec3(.12,.035,.22),vec3(.26,.12,.018),warmth),vec3(.02,.24,.18),mint);vec3 hCol=mix(mix(vec3(.015,.12,.13),vec3(.19,.085,.015),warmth),vec3(.04,.18,.16),mint);c+=gCol*g*(.5+n)+hCol*h*(.4+n);float cloud=pow(max(0.,n-.3),3.)*.2;c+=mix(vec3(.1,.06,.18),vec3(.04,.16,.13),mint)*cloud;gl_FragColor=vec4(c,1.);}`,
+    fragmentShader: `varying vec2 vUv;uniform float time,aspect,warmth,mint;${noiseGLSL}void main(){vec2 p=vUv;float n=fbm(vec3(p*vec2(aspect,1.)*3.,time*.018));vec3 baseNavy=vec3(.019,.018,.04);vec3 regMintBase=vec3(.014,.032,.038);vec3 c=mix(mix(baseNavy,vec3(.083,.049,.022),warmth),regMintBase,mint);float g=exp(-length((p-vec2(.87,.23))*vec2(2.,1.5))*3.);float h=exp(-length((p-vec2(.1,.1))*vec2(1.5,2.))*3.);vec3 gCol=mix(mix(vec3(.12,.035,.22),vec3(.35,.193,.065),warmth),vec3(.02,.24,.18),mint);vec3 hCol=mix(mix(vec3(.015,.12,.13),vec3(.23,.119,.039),warmth),vec3(.04,.18,.16),mint);c+=gCol*g*(.5+n)+hCol*h*(.4+n);float cloud=pow(max(0.,n-.3),3.)*.2;c+=mix(vec3(.1,.06,.18),vec3(.04,.16,.13),mint)*cloud;gl_FragColor=vec4(c,1.);}`,
   });
   const root = new T.Mesh(new T.PlaneGeometry(2, 2), material);
   root.frustumCulled = false;
@@ -121,6 +121,7 @@ export function sculptureDust(
 export function prizeMechanism(f: Finishes) {
   const root = new T.Group(),
     letters: T.Group[] = [],
+    drops: { payload: T.Group; wire: T.Mesh; length: number }[] = [],
     colliders: {
       anchor: number;
       length: number;
@@ -133,14 +134,16 @@ export function prizeMechanism(f: Finishes) {
   frame.roughness = 0.3;
   frame.envMapIntensity = 0.65;
   const gold = new T.MeshPhysicalMaterial({
-      color: "#ddd5df",
+      color: "#fff0c8",
+      emissive: "#ffe0a1",
+      emissiveIntensity: 0.19,
       metalness: 0.82,
       roughness: 0.3,
       clearcoat: 1,
       envMapIntensity: 0.65,
     }),
     side = new T.MeshStandardMaterial({
-      color: "#be7932",
+      color: "#e4b86d",
       metalness: 0.9,
       roughness: 0.25,
     }),
@@ -165,6 +168,8 @@ export function prizeMechanism(f: Finishes) {
     const pivot = new T.Group();
     pivot.position.set(advance + width * 0.5, 3.55, 0);
     root.add(pivot);
+    const payload = new T.Group();
+    pivot.add(payload);
     const geometries: T.ExtrudeGeometry[] = [];
     for (const path of parsed.paths)
       for (const shape of SVGLoader.createShapes(path))
@@ -193,7 +198,7 @@ export function prizeMechanism(f: Finishes) {
         char === "," ? -3.1 : -1.05 - bounds.max.y * sy,
         0,
       );
-      pivot.add(new T.Mesh(geo, [gold, side]));
+      payload.add(new T.Mesh(geo, [gold, side]));
     }
     const box = new T.Box3();
     for (const geo of geometries) {
@@ -201,7 +206,7 @@ export function prizeMechanism(f: Finishes) {
       box.union(geo.boundingBox!);
     }
     const wireLength = Math.max(0.1, -box.max.y);
-    mesh(
+    const wire = mesh(
       new T.CylinderGeometry(0.012, 0.012, wireLength, 8),
       frame,
       pivot,
@@ -212,7 +217,7 @@ export function prizeMechanism(f: Finishes) {
     mesh(
       new T.CylinderGeometry(0.045, 0.045, 0.095, 10),
       gold,
-      pivot,
+      payload,
       0,
       -wireLength,
       0,
@@ -225,6 +230,7 @@ export function prizeMechanism(f: Finishes) {
       mass: char === "," ? 0.25 : 1,
     });
     letters.push(pivot);
+    drops.push({ payload, wire, length: wireLength });
     advance += width;
     mesh(
       new T.SphereGeometry(0.025, 8, 6),
@@ -464,8 +470,9 @@ export function prizeMechanism(f: Finishes) {
     0,
   );
   outletRing.rotation.y = Math.PI / 2;
-  const light = new T.PointLight("#ffc94c", 3, 10, 2);
-  light.position.set(0, 0.7, 2);
+  const light = new T.PointLight("#ffd199", 16, 14, 2);
+  light.position.set(0, 2.2, 3);
+
   root.add(light);
   const pedestalLight = new T.PointLight("#ffbb27", 1.5, 5, 2);
   pedestalLight.position.set(0, -3.5, 0.5);
@@ -473,6 +480,7 @@ export function prizeMechanism(f: Finishes) {
   return {
     root,
     letters,
+    drops,
     gold,
     side,
     colliders,

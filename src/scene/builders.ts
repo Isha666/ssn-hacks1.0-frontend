@@ -702,6 +702,53 @@ export function createThread(f: Finishes) {
     f.glow("#c7b3e7", 1),
     root,
   );
+  const links = new T.InstancedMesh(
+    new T.TorusGeometry(0.105, 0.024, 8, 24),
+    new T.MeshStandardMaterial({
+      color: "#ffc567",
+      metalness: 0.78,
+      roughness: 0.24,
+      emissive: "#a35112",
+      emissiveIntensity: 0.28,
+    }),
+    64,
+  );
+  links.frustumCulled = false;
+  root.add(links);
+  const chainStart = new T.Vector3();
+  const lastEnd = new T.Vector3();
+  let linkCount = 0;
+  function assembleChain(amount: number) {
+    const end = curve.points[curve.points.length - 1];
+    if (!lastEnd.equals(end)) {
+      lastEnd.copy(end);
+      chainStart.copy(curve.getPointAt(0.72));
+      chainStart.x += 2.65;
+      chainStart.y = curve.getPointAt(0.65).y + 3.6;
+      const route = new T.CubicBezierCurve3(
+        chainStart,
+        chainStart.clone().add(new T.Vector3(1.8, 0, 0)),
+        end.clone().add(new T.Vector3(-1.7, 0.5, 0)),
+        end,
+      );
+      const length = route.getLength();
+      linkCount = Math.min(64, Math.ceil(length / 0.25));
+      const link = new T.Object3D(),
+        axis = new T.Vector3(1, 0, 0);
+      for (let i = 0; i < linkCount; i++) {
+        const u = (i + 0.5) / linkCount;
+        route.getPointAt(u, link.position);
+        link.quaternion.setFromUnitVectors(axis, route.getTangentAt(u));
+        link.rotateX(((i % 2) * Math.PI) / 2 - 0.38);
+        link.scale.set(length / linkCount / 0.16, 1, 1);
+        link.updateMatrix();
+        links.setMatrixAt(i, link.matrix);
+      }
+      links.instanceMatrix.needsUpdate = true;
+    }
+    links.count = Math.round(amount * linkCount);
+    return links.count;
+  }
   const setReveal = (value: number) => {
     const amount = T.MathUtils.clamp(value, 0, 1);
     root.children.slice(0, 2).forEach((object) => {
@@ -725,6 +772,8 @@ export function createThread(f: Finishes) {
     setDestination,
     markerMaterial,
     setReveal,
+    chainStart,
+    assembleChain,
     barrierWarp,
     pointAt: (u: number) => {
       const point = curve.getPointAt(u),
