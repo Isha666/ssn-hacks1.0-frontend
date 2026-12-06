@@ -11,10 +11,38 @@ import type { ReactNode } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { event, facts } from "./content/event";
-import { cardPhase, chapter, stops, smooth } from "./motion/choreography";
+import { event, facts, milestones, tracks as trackList } from "./content/event";
+import {
+  activeMilestoneIndex,
+  countdownTo,
+  journeyProgress,
+  journeyScrollPosition,
+  cardPhase,
+  chapter,
+  stops,
+  smooth,
+  trackProgress,
+  trackStop,
+  timelineProgress,
+  timelineStop,
+  registrationStop,
+} from "./motion/choreography";
 import { defaultView } from "./scene/SceneInput";
+import Submission from "./features/Submission";
+import Faq from "./features/Faq";
+import Contact from "./features/Contact";
+import "./features/afterword.css";
+import { faqs } from "./content/sections";
+import {
+  afterChapter,
+  afterStops,
+  createWorkshopModel,
+  faqPhase,
+  faqStop,
+} from "./motion/workshop";
+import type { Touch } from "./motion/workshop";
 import type { MotionModel } from "./scene/Experience";
+import RegistrationSection from "./features/registration/RegistrationSection";
 const Experience = lazy(() => import("./scene/Experience"));
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 class SceneBoundary extends Component<
@@ -39,13 +67,83 @@ const Star = () => (
     <path d="m22 8 4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" />
   </svg>
 );
+
+const istFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
+function TimeEngineClock() {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const update = () => setNowMs(Date.now());
+    const interval = window.setInterval(update, 1000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  const countdown = countdownTo(event.eventStartAt, nowMs);
+  const localTime = istFormatter.format(nowMs);
+  return (
+    <section
+      className="timeline-clock"
+      aria-label="Hackathon countdown and local time"
+    >
+      <p className="eyebrow">COUNTDOWN TO 09 JAN 2027 · 00:00 IST</p>
+      {countdown.state === "pending" ? (
+        <p className="countdown-pending">Start time pending</p>
+      ) : countdown.state === "started" ? (
+        <p className="countdown-pending">The event has started</p>
+      ) : (
+        <div className="countdown-values" aria-live="off">
+          {[
+            [countdown.days, "DAYS"],
+            [countdown.hours, "HOURS"],
+            [countdown.minutes, "MINUTES"],
+            [countdown.seconds, "SECONDS"],
+          ].map(([value, label], index) => (
+            <div className="countdown-unit" key={label}>
+              {index > 0 && (
+                <i className="countdown-sep" aria-hidden="true">
+                  :
+                </i>
+              )}
+              <span>
+                <b>{String(value).padStart(2, "0")}</b>
+                <small>{label}</small>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="live-clock">
+        LOCAL TIME <time>{localTime}</time> · ASIA/KOLKATA
+      </p>
+    </section>
+  );
+}
+
 export default function App() {
   const navigationTween = useRef<gsap.core.Tween | null>(null);
+  const sectionRef = useRef("home");
+  const activeFactRef = useRef(0);
+  const activeTrackRef = useRef(0);
+  const activeMilestoneRef = useRef(2);
   const journey = useRef<HTMLElement>(null),
     stage = useRef<HTMLDivElement>(null),
+    split = useRef<HTMLDivElement>(null),
+    overlays = useRef<(HTMLElement | null)[]>([]),
     hero = useRef<HTMLElement>(null),
     about = useRef<HTMLElement>(null),
     prizes = useRef<HTMLElement>(null),
+    tracks = useRef<HTMLElement>(null),
+    timeline = useRef<HTMLElement>(null),
+    registration = useRef<HTMLElement>(null),
     description = useRef<HTMLDivElement>(null),
     brochure = useRef<HTMLDivElement>(null),
     pagination = useRef<HTMLDivElement>(null),
@@ -59,57 +157,101 @@ export default function App() {
     [fontsReady, setFontsReady] = useState(false),
     [section, setSection] = useState("home"),
     [activeFact, setActiveFact] = useState(0),
+    [activeTrack, setActiveTrack] = useState(0),
+    [activeMilestone, setActiveMilestone] = useState(2),
     [dialogType, setDialogType] = useState<"brochure" | "registration">(
       "brochure",
     ),
-    [dialogOpen, setDialogOpen] = useState(false);
+    [dialogOpen, setDialogOpen] = useState(false),
+    [question, setQuestion] = useState(0),
+    [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const model = useRef<MotionModel>({
     progress: 0,
+    after: 0,
+    work: createWorkshopModel(reduced),
+    scrollProgress: 0,
     selected: null,
+    trackSelected: null,
     pointerX: 0,
     pointerY: 0,
     paused: reduced,
     reduced,
     visible: true,
     view: defaultView(),
+    regCompletion: 0,
+    regTeamSize: 3,
+    regWorkflow: "editing",
+    regRecord: null,
   });
   const wake = useCallback(
     () => window.dispatchEvent(new Event("scene-invalidate")),
     [],
   );
+  const touch = useCallback<Touch>(
+    (patch) => {
+      Object.assign(model.current.work, patch);
+      wake();
+    },
+    [wake],
+  );
+  // The prize journey keeps its original scroll range; the continuation follows it.
+  const ranges = () => {
+    const top = journey.current!.getBoundingClientRect().top + scrollY,
+      first = Math.max(1, split.current?.offsetTop ?? 1),
+      second = Math.max(1, journey.current!.offsetHeight - innerHeight - first);
+    return { top, first, second };
+  };
   const navigate = useCallback(
     (progress: number, hash: string) => {
       if (!journey.current) return;
       navigationTween.current?.kill();
       if (failed) {
-        document
-          .getElementById(
-            hash === "home"
-              ? "home"
-              : hash === "prizes"
-                ? "prize-fallback"
-                : "facts",
-          )
-          ?.scrollIntoView({ behavior: "instant" });
+        const fallback = document.getElementById(
+          hash === "home"
+            ? "home"
+            : hash === "prizes"
+              ? "prize-fallback"
+              : hash === "tracks"
+                ? "tracks"
+                : hash === "timeline"
+                  ? "timeline-fallback"
+                  : hash === "registration"
+                    ? "registration-fallback"
+                    : "facts",
+        );
+        if (fallback && (hash === "timeline" || hash === "registration")) {
+          fallback.inert = false;
+          fallback.setAttribute("aria-hidden", "false");
+        }
+        fallback?.scrollIntoView({ behavior: "instant" });
         return;
       }
       ScrollTrigger.refresh();
-      const top = journey.current.getBoundingClientRect().top + scrollY,
-        range = journey.current.offsetHeight - innerHeight;
-      const destination = top + Math.max(1, range) * progress;
+      const { top, first: range } = ranges();
+      const destination =
+        top + Math.max(1, range) * journeyScrollPosition(progress);
       // Navbar routes enter at the relevant threshold instead of flying through every chapter.
       const entry =
         hash === "prizes"
           ? 0.86
-          : hash === "about" && progress === stops.about
-            ? 0.08
-            : progress;
+          : hash === "tracks"
+            ? 1.01
+            : hash === "timeline"
+              ? 1.57
+              : hash === "registration"
+                ? 2.08
+                : hash === "about" && progress === stops.about
+                  ? 0.08
+                  : progress;
       if (!reduced && entry !== progress) {
         window.scrollTo({
-          top: top + Math.max(1, range) * entry,
+          top: top + Math.max(1, range) * journeyScrollPosition(entry),
           behavior: "instant",
         });
-        const scroll = { y: top + Math.max(1, range) * entry };
+        const scroll = {
+          y: top + Math.max(1, range) * journeyScrollPosition(entry),
+        };
         navigationTween.current = gsap.to(scroll, {
           y: destination,
           duration: 1.05,
@@ -127,18 +269,54 @@ export default function App() {
     [failed, reduced],
   );
   useEffect(() => {
-    const cancel = () => navigationTween.current?.kill();
+    const cancel = () => {
+      navigationTween.current?.kill();
+      model.current.trackSelected = null;
+    };
+    // A jump's target is in pixels for the old layout, so a resize or rotation
+    // mid-jump would land in the wrong place: stop the jump where it is.
+    const stop = () => navigationTween.current?.kill();
     window.addEventListener("wheel", cancel, { passive: true });
     window.addEventListener("touchstart", cancel, { passive: true });
+    window.addEventListener("resize", stop);
     return () => {
       cancel();
       window.removeEventListener("wheel", cancel);
       window.removeEventListener("touchstart", cancel);
+      window.removeEventListener("resize", stop);
     };
   }, []);
+  const navigateAfter = useCallback(
+    (after: number, hash: string, instant = false) => {
+      if (!journey.current) return;
+      navigationTween.current?.kill();
+      if (failed) {
+        const panel = { submit: ".uplink-ui", faq: ".oracle-ui" }[hash];
+        document
+          .querySelector(panel ?? ".signal-ui")
+          ?.scrollIntoView({ behavior: "instant" });
+        return;
+      }
+      ScrollTrigger.refresh();
+      const { top, first, second } = ranges();
+      window.scrollTo({
+        top: top + first + second * after,
+        behavior: reduced || instant ? "instant" : "smooth",
+      });
+      history.replaceState(null, "", "#" + hash);
+    },
+    [failed, reduced],
+  );
   const fact = useCallback(
     (i: number) => {
       navigate(stops.date + (i * (stops.members - stops.date)) / 3, "about");
+    },
+    [navigate],
+  );
+  const selectTrack = useCallback(
+    (i: number) => {
+      model.current.trackSelected = i;
+      navigate(trackStop(i), "tracks");
     },
     [navigate],
   );
@@ -205,6 +383,9 @@ export default function App() {
           c.prizes = 1;
           c.cards = 1;
           c.description = 1;
+          c.tracks = 1;
+          c.timeline = 1;
+          c.registration = 1;
         }
         for (const node of [description.current, brochure.current]) {
           if (node) {
@@ -215,19 +396,80 @@ export default function App() {
         if (pagination.current) pagination.current.inert = c.cards < 0.3;
         el.style.setProperty("--hero", String(c.hero));
         el.style.setProperty("--about", String(c.about));
+        const after = afterChapter(model.current.after);
         el.style.setProperty("--prizes", String(c.prizes));
+        el.style.setProperty("--tracks", String(c.tracks));
+        el.style.setProperty("--timeline", String(c.timeline));
+        // Registration's copy leaves as the camera starts down the second conduit.
+        el.style.setProperty(
+          "--registration",
+          String(c.registration * (1 - after.leave)),
+        );
+        el.style.setProperty("--submit", after.submit.toFixed(3));
+        el.style.setProperty("--faq", after.faq.toFixed(3));
+        el.style.setProperty("--contact", after.contact.toFixed(3));
+        [after.submit, after.faq, after.contact].forEach((amount, i) => {
+          const node = overlays.current[i];
+          if (!node || failed) return;
+          node.inert = amount < 0.3;
+          node.setAttribute("aria-hidden", String(amount < 0.3));
+        });
+        setQuestion(Math.round(faqPhase(model.current.after)));
         el.style.setProperty("--description", String(c.description));
         el.style.setProperty("--folio-open", String(smooth(0.8, 0.865, p)));
         el.style.setProperty("--cards", String(c.cards));
-        el.style.setProperty("--progress", String(p));
+        // 912svh of journey above the split, 600svh of continuation below it.
+        el.style.setProperty(
+          "--progress",
+          String(journeyScrollPosition(p) * 0.6 + model.current.after * 0.4),
+        );
         el.style.setProperty("--intro-y", `${-40 * (1 - c.hero)}px`);
         el.dataset.progress = p.toFixed(3);
         el.dataset.orbit = cardPhase(p).toFixed(3);
         el.dataset.dissolve = c.dissolve.toFixed(3);
-        const current = p < 0.17 ? "home" : p < 0.94 ? "about" : "prizes";
+        const current =
+          after.travel > 2.5
+            ? "contact"
+            : after.travel > 1.5
+              ? "faq"
+              : after.travel > 0.5
+                ? "submit"
+                : p < 0.17
+                  ? "home"
+                  : p < 0.94
+                    ? "about"
+                    : p < 1.02
+                      ? "prizes"
+                      : p < 1.58
+                        ? "tracks"
+                        : p < 2.14
+                          ? "timeline"
+                          : "registration";
         el.dataset.chapter = current;
-        setSection(current);
-        setActiveFact(Math.round(cardPhase(p)));
+        if (sectionRef.current !== current) {
+          sectionRef.current = current;
+          setSection(current);
+        }
+        const factIndex = Math.round(cardPhase(p));
+        if (activeFactRef.current !== factIndex) {
+          activeFactRef.current = factIndex;
+          setActiveFact(factIndex);
+        }
+        const trackLocal = trackProgress(p);
+        const trackIndex = Math.max(
+          0,
+          Math.min(4, Math.round(((trackLocal - 0.18) / 0.64) * 4)),
+        );
+        if (activeTrackRef.current !== trackIndex) {
+          activeTrackRef.current = trackIndex;
+          setActiveTrack(trackIndex);
+        }
+        const timelineLocal = timelineProgress(p),
+          milestoneIndex = activeMilestoneIndex(timelineLocal);
+        if (activeMilestoneRef.current !== milestoneIndex) {
+          activeMilestoneRef.current = milestoneIndex;
+          setActiveMilestone(milestoneIndex);
+        }
         if (hero.current) {
           hero.current.inert = c.hero < 0.1;
           hero.current.setAttribute("aria-hidden", String(c.hero < 0.1));
@@ -237,45 +479,159 @@ export default function App() {
           about.current.setAttribute("aria-hidden", String(c.about < 0.3));
         }
         if (prizes.current) {
-          prizes.current.inert = c.prizes < 0.3;
-          prizes.current.setAttribute("aria-hidden", String(c.prizes < 0.3));
+          const shown = c.prizes * (1 - after.leave);
+          prizes.current.inert = shown < 0.3;
+          prizes.current.setAttribute("aria-hidden", String(shown < 0.3));
+        }
+        if (tracks.current) {
+          const visible = c.tracks > 0.15;
+          tracks.current.inert = !visible;
+          tracks.current.setAttribute("aria-hidden", String(!visible));
+        }
+        if (timeline.current) {
+          const visible = c.timeline > 0.15;
+          timeline.current.inert = !visible;
+          timeline.current.setAttribute("aria-hidden", String(!visible));
+        }
+        if (registration.current) {
+          // Registration hands over to Submission: once its copy has faded it must
+          // stop catching clicks and wheel scrolls meant for the panels below it.
+          const visible = c.registration * (1 - after.leave) > 0.15;
+          registration.current.inert = !visible;
+          registration.current.setAttribute("aria-hidden", String(!visible));
         }
         wake();
       };
-      gsap.to(model.current, {
-        progress: 1,
-        ease: "none",
-        onUpdate: sync,
-        scrollTrigger: {
-          trigger: journey.current,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: reduced ? true : 0.3,
-          invalidateOnRefresh: true,
+      const journeyTween = gsap.fromTo(
+        model.current,
+        { scrollProgress: 0 },
+        {
+          scrollProgress: 1,
+          ease: "none",
           onUpdate: () => {
-            model.current.selected = null;
+            model.current.progress = journeyProgress(
+              model.current.scrollProgress,
+            );
+            sync();
+          },
+          scrollTrigger: {
+            trigger: journey.current,
+            start: "top top",
+            endTrigger: split.current,
+            end: "top top",
+            scrub: reduced ? true : 0.3,
+            invalidateOnRefresh: true,
+            onUpdate: () => {
+              model.current.selected = null;
+            },
           },
         },
-      });
+      );
+      const afterTween = gsap.fromTo(
+        model.current,
+        { after: 0 },
+        {
+          after: 1,
+          ease: "none",
+          onUpdate: sync,
+          scrollTrigger: {
+            trigger: split.current,
+            start: "top top",
+            endTrigger: journey.current,
+            end: "bottom bottom",
+            scrub: reduced ? true : 0.3,
+            invalidateOnRefresh: true,
+          },
+        },
+      );
+      // A reload can restore a deep scroll position without firing a scroll event,
+      // which would leave the scene and copy at the hero. The browser restores it
+      // after load, so apply the current position at each point it can land.
+      const settle = () => {
+        ScrollTrigger.refresh();
+        for (const tween of [journeyTween, afterTween]) {
+          const trigger = tween.scrollTrigger;
+          if (!trigger) continue;
+          // Measured from the trigger's own range: its cached progress can be stale.
+          tween.progress(
+            Math.min(
+              1,
+              Math.max(
+                0,
+                (scrollY - trigger.start) /
+                  Math.max(1, trigger.end - trigger.start),
+              ),
+            ),
+          );
+        }
+        model.current.progress = journeyProgress(model.current.scrollProgress);
+        sync();
+      };
+      const frame = requestAnimationFrame(settle),
+        timers = [300, 1000].map((ms) => setTimeout(settle, ms));
+      window.addEventListener("load", settle, { once: true });
       sync();
+      return () => {
+        cancelAnimationFrame(frame);
+        timers.forEach(clearTimeout);
+        window.removeEventListener("load", settle);
+      };
     },
     { scope: journey, dependencies: [reduced, failed], revertOnUpdate: true },
   );
   useEffect(() => {
-    if (location.hash === "#about" || location.hash === "#prizes") {
+    model.current.work.reduced = reduced;
+  }, [reduced]);
+  useEffect(() => {
+    const stop = {
+      submit: afterStops.submit,
+      faq: afterStops.faq,
+      contact: afterStops.contact,
+    }[location.hash.slice(1)];
+    if (stop !== undefined) {
+      const id = setTimeout(
+        // A deep link lands directly: a long smooth scroll on load can be cut short.
+        () => navigateAfter(stop, location.hash.slice(1), true),
+        180,
+      );
+      return () => clearTimeout(id);
+    }
+  }, [navigateAfter]);
+  useEffect(() => {
+    if (
+      location.hash === "#about" ||
+      location.hash === "#prizes" ||
+      location.hash === "#tracks" ||
+      location.hash === "#timeline" ||
+      location.hash === "#registration"
+    ) {
       const key = location.hash.slice(1),
         id = setTimeout(
-          () => navigate(key === "about" ? stops.about : stops.prizes, key),
+          () =>
+            navigate(
+              key === "about"
+                ? stops.about
+                : key === "tracks"
+                  ? trackStop(0)
+                  : key === "timeline"
+                    ? timelineStop(2)
+                    : key === "registration"
+                      ? registrationStop
+                      : stops.prizes,
+              key,
+            ),
           180,
         );
       return () => clearTimeout(id);
     }
   }, [navigate]);
+  const current = (name: string) => (section === name ? "location" : undefined);
   const open = (type: "brochure" | "registration") => {
     setDialogType(type);
     setDialogOpen(true);
     dialog.current?.showModal();
   };
+  const currentTrack = trackList[activeTrack] ?? trackList[0];
   return (
     <>
       <a
@@ -288,12 +644,21 @@ export default function App() {
       >
         Skip to hackathon details
       </a>
-      <header className="site-header">
+      <header
+        className="site-header"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && menuOpen) {
+            setMenuOpen(false);
+            menuButtonRef.current?.focus();
+          }
+        }}
+      >
         <a
           className="wordmark"
           href="#home"
           onClick={(e) => {
             e.preventDefault();
+            setMenuOpen(false);
             navigate(0, "home");
           }}
         >
@@ -302,11 +667,115 @@ export default function App() {
           <span className="edition">1.0</span>
         </a>
         <nav aria-label="Main navigation">
+          <div className="nav-links-desktop">
+            <a
+              href="#about"
+              aria-current={section === "about" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(stops.about, "about");
+              }}
+            >
+              About
+            </a>
+            <a
+              href="#prizes"
+              aria-current={section === "prizes" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(stops.prizes, "prizes");
+              }}
+            >
+              Prizes
+            </a>
+            <a
+              href="#tracks"
+              aria-current={section === "tracks" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(trackStop(0), "tracks");
+              }}
+            >
+              Tracks
+            </a>
+            <a
+              href="#timeline"
+              aria-current={section === "timeline" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(timelineStop(2), "timeline");
+              }}
+            >
+              Timeline
+            </a>
+            <a
+              href="#submit"
+              aria-current={current("submit")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.submit, "submit");
+              }}
+            >
+              Submit
+            </a>
+            <a
+              href="#faq"
+              aria-current={current("faq")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.faq, "faq");
+              }}
+            >
+              FAQ
+            </a>
+            <a
+              href="#contact"
+              aria-current={current("contact")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.contact, "contact");
+              }}
+            >
+              Contact
+            </a>
+          </div>
           <a
-            href="#about"
-            aria-current={section === "about" ? "location" : undefined}
+            className="pill small"
+            href="#registration"
+            aria-current={section === "registration" ? "location" : undefined}
             onClick={(e) => {
               e.preventDefault();
+              setMenuOpen(false);
+              navigate(registrationStop, "registration");
+            }}
+          >
+            Register
+          </a>
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className="nav-menu-toggle"
+            aria-label={
+              menuOpen ? "Close navigation menu" : "Open navigation menu"
+            }
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav-drawer"
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            <span aria-hidden="true" className="nav-menu-icon" />
+          </button>
+        </nav>
+        <div
+          id="mobile-nav-drawer"
+          className={`mobile-nav-drawer ${menuOpen ? "open" : ""}`}
+          hidden={!menuOpen}
+        >
+          <a
+            href="#about"
+            aria-current={current("about")}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
               navigate(stops.about, "about");
             }}
           >
@@ -314,18 +783,83 @@ export default function App() {
           </a>
           <a
             href="#prizes"
-            aria-current={section === "prizes" ? "location" : undefined}
+            aria-current={current("prizes")}
             onClick={(e) => {
               e.preventDefault();
+              setMenuOpen(false);
               navigate(stops.prizes, "prizes");
             }}
           >
             Prizes
           </a>
-          <button className="pill small" onClick={() => open("registration")}>
-            Register
-          </button>
-        </nav>
+          <a
+            href="#tracks"
+            aria-current={section === "tracks" ? "location" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              navigate(trackStop(0), "tracks");
+            }}
+          >
+            Tracks
+          </a>
+          <a
+            href="#timeline"
+            aria-current={section === "timeline" ? "location" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              navigate(timelineStop(2), "timeline");
+            }}
+          >
+            Timeline
+          </a>
+          <a
+            href="#submit"
+            aria-current={current("submit")}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              navigateAfter(afterStops.submit, "submit");
+            }}
+          >
+            Submit
+          </a>
+          <a
+            href="#faq"
+            aria-current={current("faq")}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              navigateAfter(afterStops.faq, "faq");
+            }}
+          >
+            FAQ
+          </a>
+          <a
+            href="#contact"
+            aria-current={current("contact")}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              navigateAfter(afterStops.contact, "contact");
+            }}
+          >
+            Contact
+          </a>
+          <a
+            href="#registration"
+            className="mobile-nav-register"
+            aria-current={section === "registration" ? "location" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              navigate(registrationStop, "registration");
+            }}
+          >
+            Register team →
+          </a>
+        </div>
       </header>
       <main
         id="home"
@@ -334,6 +868,10 @@ export default function App() {
       >
         <div id="about" className="scroll-anchor about-anchor" />
         <div id="prizes" className="scroll-anchor prize-anchor" />
+        <div className="journey-split" ref={split} aria-hidden="true" />
+        <div id="submit" className="scroll-anchor submit-anchor" />
+        <div id="faq" className="scroll-anchor faq-anchor" />
+        <div id="contact" className="scroll-anchor contact-anchor" />
         <div
           className="stage"
           ref={stage}
@@ -345,7 +883,12 @@ export default function App() {
             {fontsReady && !failed && (
               <SceneBoundary onError={onError}>
                 <Suspense fallback={null}>
-                  <Experience model={model} onReady={onReady} onFact={fact} />
+                  <Experience
+                    model={model}
+                    onReady={onReady}
+                    onFact={fact}
+                    onTrack={selectTrack}
+                  />
                 </Suspense>
               </SceneBoundary>
             )}
@@ -507,6 +1050,173 @@ export default function App() {
               ₹70,000
             </div>
           </section>
+          <section
+            className="tracks-ui"
+            ref={tracks}
+            aria-labelledby="tracks-title"
+            aria-hidden="true"
+            inert
+          >
+            <div className="tracks-heading">
+              <p className="eyebrow">THE NEXT FRONTIER</p>
+              <h2 id="tracks-title">
+                Find your
+                <br />
+                next frontier.
+              </h2>
+              <p className="tracks-subtitle">
+                Five directions. One impossible build.
+              </p>
+            </div>
+            <div className="tracks-detail" aria-live="polite">
+              <p className="eyebrow">TRACK {currentTrack.number}</p>
+              <h3>{currentTrack.name}</h3>
+              <p>{currentTrack.description}</p>
+              <div
+                className="track-selectors"
+                role="group"
+                aria-label="Choose a track"
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                  e.preventDefault();
+                  const next =
+                    (activeTrack + (e.key === "ArrowRight" ? 1 : 4)) % 5;
+                  model.current.trackSelected = next;
+                  navigate(trackStop(next), "tracks");
+                  (e.currentTarget.children[next] as HTMLButtonElement).focus();
+                }}
+              >
+                {trackList.map((item, i) => (
+                  <button
+                    key={item.id}
+                    aria-label={`Track ${item.number}: ${item.name}`}
+                    aria-pressed={activeTrack === i}
+                    onPointerEnter={() => {
+                      model.current.trackSelected = i;
+                      wake();
+                    }}
+                    onFocus={() => {
+                      model.current.trackSelected = i;
+                      wake();
+                    }}
+                    onClick={() => {
+                      model.current.trackSelected = i;
+                      navigate(trackStop(i), "tracks");
+                    }}
+                  >
+                    {item.number}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="tracks-semantic">
+              <h3>Hackathon tracks</h3>
+              <ul>
+                {trackList.map((item) => (
+                  <li key={item.id}>
+                    Track {item.number} — {item.name}: {item.description}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+          <section
+            id="timeline-fallback"
+            className="timeline-ui"
+            ref={timeline}
+            aria-labelledby="timeline-title"
+            aria-hidden="true"
+            inert
+          >
+            <div className="timeline-column">
+              <div className="timeline-heading">
+                <p className="eyebrow">TIMELINE / LIVE CLOCK</p>
+                <h2 id="timeline-title">Make every moment count.</h2>
+                <p className="timeline-subtitle">
+                  SSN Hacks 1.0 · 9–10 January 2027
+                </p>
+              </div>
+              <TimeEngineClock />
+              <div className="timeline-detail">
+                <p className="eyebrow">EVENT MILESTONES</p>
+                <div
+                  className="milestone-list"
+                  role="group"
+                  aria-label="Explore event milestones"
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                    e.preventDefault();
+                    const next =
+                      (activeMilestone + (e.key === "ArrowRight" ? 1 : 5)) %
+                      milestones.length;
+                    navigate(timelineStop(next), "timeline");
+                    (
+                      e.currentTarget.children[next] as HTMLButtonElement
+                    ).focus();
+                  }}
+                >
+                  {milestones.map((milestone, index) => (
+                    <button
+                      key={milestone.id}
+                      aria-pressed={activeMilestone === index}
+                      onClick={() => navigate(timelineStop(index), "timeline")}
+                    >
+                      <span className="milestone-dot" aria-hidden="true" />
+                      <span className="milestone-copy">
+                        <b>{milestone.label}</b>
+                        <small>{milestone.dateLabel}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="timeline-semantic">
+              <h3>Event timeline</h3>
+              <ul>
+                {milestones.map((milestone) => (
+                  <li key={milestone.id}>
+                    {milestone.label}: {milestone.dateLabel}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+          <RegistrationSection
+            ref={registration}
+            model={model}
+            reduced={reduced}
+            wake={wake}
+            failed={failed}
+          />
+          <div className="afterword">
+            <Submission
+              ref={(el) => {
+                overlays.current[0] = el;
+              }}
+              touch={touch}
+              reduced={reduced}
+            />
+            <Faq
+              ref={(el) => {
+                overlays.current[1] = el;
+              }}
+              active={question}
+              onSelect={(i) =>
+                navigateAfter(
+                  faqStop(Math.max(0, Math.min(faqs.length - 1, i))),
+                  "faq",
+                )
+              }
+            />
+            <Contact
+              ref={(el) => {
+                overlays.current[2] = el;
+              }}
+              touch={touch}
+              onBrochure={() => open("brochure")}
+            />
+          </div>
           <aside className="chapter-nav" aria-label="Journey sections">
             <a
               href="#home"
@@ -537,6 +1247,66 @@ export default function App() {
               }}
             >
               The reward
+            </a>
+            <a
+              href="#tracks"
+              aria-current={section === "tracks" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(trackStop(0), "tracks");
+              }}
+            >
+              The tracks
+            </a>
+            <a
+              href="#timeline"
+              aria-current={section === "timeline" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(timelineStop(2), "timeline");
+              }}
+            >
+              The time engine
+            </a>
+            <a
+              href="#registration"
+              aria-current={section === "registration" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(registrationStop, "registration");
+              }}
+            >
+              Registration
+            </a>
+            <a
+              href="#submit"
+              aria-current={current("submit")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.submit, "submit");
+              }}
+            >
+              The uplink
+            </a>
+            <a
+              href="#faq"
+              aria-current={current("faq")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.faq, "faq");
+              }}
+            >
+              The answers
+            </a>
+            <a
+              href="#contact"
+              aria-current={current("contact")}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateAfter(afterStops.contact, "contact");
+              }}
+            >
+              The signal
             </a>
           </aside>
           <div className="scene-controls" aria-label="3D model controls">
@@ -588,11 +1358,19 @@ export default function App() {
           </div>
           <div className="stage-footer">
             <span className="scroll-note">
-              {section === "home"
-                ? "SCROLL TO UNFOLD"
-                : section === "about"
-                  ? "SCROLL AROUND THE HELIX"
-                  : "KEEP BUILDING THE IMPOSSIBLE"}
+              {
+                {
+                  home: "SCROLL TO UNFOLD",
+                  about: "SCROLL AROUND THE HELIX",
+                  prizes: "FOLLOW THE CONDUIT",
+                  tracks: "EXPLORE THE TRACK GALLERY",
+                  timeline: "SCROLL THROUGH MILESTONES",
+                  registration: "COMPLETE TEAM REGISTRATION",
+                  submit: "FOLLOW THE CONDUIT",
+                  faq: "SCROLL TO TURN THE ORACLE",
+                  contact: "SSN HACKS 1.0 · ORGANISED BY THE SSN CODING CLUB",
+                }[section]
+              }
             </span>
             <button
               className="motion-toggle"
