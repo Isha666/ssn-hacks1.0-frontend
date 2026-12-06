@@ -1198,8 +1198,8 @@ a:focus-visible {
   }
 }
 /* Submit, FAQ and Contact make the full link row about 660px wide, so anything
-   narrower than 1000px uses the menu drawer. */
-@media (max-width: 1000px) {
+   narrower than 1200px uses the menu drawer. */
+@media (max-width: 1200px) {
   .nav-links-desktop {
     display: none;
   }

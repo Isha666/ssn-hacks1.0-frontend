@@ -177,7 +177,7 @@ test("brochure opens on the description thread, restores focus and passes access
 
       behavior: "instant",
     });
-  }, journeyScrollPosition(0.845));
+  }, journeyScrollPosition(0.898));
   await page
     .getByRole("button", { name: "View brochure", exact: true })
     .click();
