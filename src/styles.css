@@ -2237,7 +2237,7 @@ html:not([data-scene-intro="ready"]) .progress-rail {
   top: calc(450svh + 600svh * 0.44);
 }
 .contact-anchor {
-  top: calc(450svh + 600svh * 0.95);
+  top: calc(450svh + 600svh * 0.9);
 }
 .stage {
   --submit: 0;

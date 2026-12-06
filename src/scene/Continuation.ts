@@ -8,21 +8,40 @@ import {
   oracle,
   signalLoop,
 } from "./WorkshopParts";
+import {
+  cardKit,
+  chipKit,
+  chipLines,
+  chipTexture,
+  faqTexture,
+  stepTexture,
+} from "./RideCards";
+import type { RideCard } from "./RideCards";
 import { clamp, mix, smooth, spring } from "../motion/choreography";
 import { TRANSMIT_SECONDS } from "../motion/workshop";
 import type { WorkshopModel } from "../motion/workshop";
 import { faqs, tracks } from "../content/sections";
 
 /**
- * The journey after the prize: a second conduit, built like the first, leaves the
- * ₹70,000 frame's right shoulder and carries the camera to the Submission forge,
- * the FAQ oracle and the Contact signal loop, where it terminates.
+ * The journey after the prize. A second conduit, built like the first, drops out of
+ * the ₹70,000 pedestal and spirals down around three stations: the Submission forge,
+ * the FAQ oracle and the Contact signal loop, where it ends. One scroll value drives
+ * everything together, as on the About helix: the comet head draws the wire ahead of
+ * the camera, the forge boots and turns, cards ride the spirals, and the finale pulls
+ * back to show the whole conduit carrying a signal home.
  */
 const SEGMENTS = 900,
   RADIAL = 8;
-const signalGLSL = `varying vec2 vUv;uniform float time,opacity,surge;void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*61.)*.5+.5);c=mix(vec3(1.,.65,.12),c,smoothstep(.0,.07,vUv.x));float run=pow(fract(vUv.x*26.-time*.45),10.)*(1.+surge*3.);gl_FragColor=vec4(c*(1.+run*1.6),beam*.8*opacity);}`;
+const signalGLSL = `varying vec2 vUv;uniform float time,opacity,surge,head,ret,retPower;
+void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);
+vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*61.)*.5+.5);c=mix(vec3(1.,.65,.12),c,smoothstep(.0,.07,vUv.x));
+float run=pow(fract(vUv.x*26.-time*.45),10.)*(1.+surge*3.);
+float behind=head-vUv.x;float hot=behind>0.?exp(-behind*28.):0.;
+float back=exp(-abs(vUv.x-ret)*90.)*retPower;
+vec3 col=c*(1.+run*1.6)+vec3(1.,.92,.8)*hot*1.6+vec3(.75,.95,1.)*back*3.;
+gl_FragColor=vec4(col,beam*.8*opacity*(1.+hot+back*2.));}`;
 
-function conduit(f: Finishes) {
+function conduit(f: Finishes, glowMap: T.Texture) {
   const root = new T.Group();
   const curve = new T.CatmullRomCurve3(
     [new T.Vector3(), new T.Vector3(1, 0, 0)],
@@ -35,6 +54,9 @@ function conduit(f: Finishes) {
       time: { value: 0 },
       opacity: { value: 1 },
       surge: { value: 0 },
+      head: { value: 0 },
+      ret: { value: 1 },
+      retPower: { value: 0 },
     },
     vertexShader:
       "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
@@ -57,11 +79,24 @@ function conduit(f: Finishes) {
       ring.userData.path = (i + 0.5) / 30;
       return ring;
     });
+  // The comet that draws the wire ahead of the camera.
   const head = mesh(
-    new T.SphereGeometry(0.075, 12, 8),
-    f.glow("#c7b3e7", 1),
+    new T.SphereGeometry(0.11, 16, 12),
+    f.glow("#fff4e0", 1.1),
     root,
   );
+  const headHalo = new T.Sprite(
+    new T.SpriteMaterial({
+      map: glowMap,
+      color: "#ffd9a0",
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      toneMapped: false,
+    }),
+  );
+  headHalo.scale.setScalar(1.6);
+  head.add(headHalo);
   // Sparks travelling along the drawn part of the conduit.
   const rand = random(512),
     count = 900,
@@ -102,9 +137,10 @@ function conduit(f: Finishes) {
         Math.floor(revealed * SEGMENTS) * RADIAL * 6,
       );
     markers.forEach((ring) => (ring.visible = revealed >= ring.userData.path));
-    head.visible = revealed > 0 && revealed < 0.999;
+    head.visible = revealed > 0.002 && revealed < 0.999;
     head.position.copy(curve.getPointAt(revealed));
     dustMat.uniforms.drawHead.value = revealed;
+    signal.uniforms.head.value = revealed;
   };
   const setPath = (points: T.Vector3[]) => {
     curve.points = points;
@@ -130,7 +166,7 @@ function conduit(f: Finishes) {
     curve,
     signal,
     dustMat,
-    markerMaterial,
+    headHalo,
     setPath,
     setReveal,
   };
@@ -139,6 +175,9 @@ function conduit(f: Finishes) {
 export interface ContinuationFrame {
   /** Station value along the conduit: 0 prize, 1 forge, 2 oracle, 3 signal loop. */
   travel: number;
+  /** Scroll inside each station's stop, 0..1. */
+  dwell: [number, number, number];
+  finale: number;
   faqPhase: number;
   time: number;
   dt: number;
@@ -152,25 +191,36 @@ export interface ContinuationFrame {
 
 const tmpA = new T.Vector3(),
   tmpB = new T.Vector3(),
+  tmpC = new T.Vector3(),
   up = new T.Vector3(0, 1, 0),
   matrix = new T.Matrix4(),
   inverse = new T.Matrix4(),
   quat = new T.Quaternion(),
+  facing = new T.Quaternion(),
+  outward = new T.Quaternion(),
+  euler = new T.Euler(),
   scaleV = new T.Vector3();
 const trackColors = [
   ...tracks.map((x) => new T.Color(x.color)),
   new T.Color("#8ff3ff"),
 ];
-const accent = new T.Color("#3cf7c8");
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const accent = new T.Color("#3cf7c8"),
+  white = new T.Color("#ffffff"),
+  teal = new T.Color("#3cf7c8"),
+  violet = new T.Color("#c79cff");
 const now = () => performance.now() / 1000;
+/** Each station's spiral turns 1.25 times; t = 0 at its top, 1 at its bottom. */
+const TURNS = 1.25,
+  START = Math.PI * 0.75,
+  /** The point of each spiral nearest the camera (sin(angle) = 1). */
+  FRONT = (Math.PI * 2.5 - START) / (TURNS * Math.PI * 2);
 
 export function continuation(f: Finishes) {
   const root = new T.Group(),
     glowMap = glowTexture(),
-    line = conduit(f),
+    line = conduit(f, glowMap),
     fg = forge(f, glowMap),
-    or = oracle(f, glowMap, faqs.length),
+    or = oracle(f, glowMap),
     sg = signalLoop(f, glowMap),
     stations = [fg.root, or.root, sg.root];
   root.add(line.root, ...stations);
@@ -195,12 +245,27 @@ export function continuation(f: Finishes) {
   // The stations glow through emissive materials: adding point lights here would make
   // every material in the shared scene shade them, all the way from the hero.
   [fg.light, or.light, sg.light].forEach((light) => light.removeFromParent());
+
+  // Cards that ride the spirals: four submission steps and every FAQ question.
+  const kit = cardKit(f);
+  const steps = [0, 1, 2, 3].map((i) =>
+    kit.make(stepTexture(i), 2.6 + i * 0.35, "#101f1e"),
+  );
+  const questions = faqs.map((_, i) =>
+    kit.make(faqTexture(i), 4.4 + i * 0.4, "#171320"),
+  );
+  root.add(...steps.map((c) => c.root), ...questions.map((c) => c.root));
+  // Contact tags circulating the signal loop.
+  const chip = chipKit();
+  const chips = chipLines.map((_, i) => chip(chipTexture(i)));
+  chips.forEach((c) => sg.loop.add(c.mesh));
+
   const state = {
     completion: 0,
     completionV: 0,
     launch: 0,
-    orbit: Math.PI / 2,
-    orbitV: 0,
+    step: 0,
+    stepV: 0,
     loopX: 0,
     loopY: 0,
     trackColor: new T.Color("#8ff3ff"),
@@ -210,7 +275,23 @@ export function continuation(f: Finishes) {
     framing = Array.from({ length: 4 }, () => ({
       position: new T.Vector3(),
       aim: new T.Vector3(),
+    })),
+    spirals = [0, 1, 2].map(() => ({
+      x: 0,
+      top: 0,
+      bottom: 0,
+      radius: 1,
+      scale: 1,
     }));
+  const spiralAt = (i: number, t: number, out: T.Vector3) => {
+    const sp = spirals[i],
+      a = START + t * TURNS * Math.PI * 2;
+    return out.set(
+      sp.x + Math.cos(a) * sp.radius,
+      mix(sp.top, sp.bottom, t),
+      Math.sin(a) * sp.radius,
+    );
+  };
 
   /**
    * The conduit drops out of the prize pedestal and keeps falling: it spirals down
@@ -235,6 +316,13 @@ export function continuation(f: Finishes) {
       station.position.set(xs[i], ys[i], 0);
       station.scale.setScalar(s);
       station.updateMatrixWorld(true);
+      Object.assign(spirals[i], {
+        x: xs[i],
+        top: ys[i] + 4.2 * s,
+        bottom: ys[i] - 3.15 * s,
+        radius: radii[i] * s,
+        scale: s,
+      });
     });
     prize.updateMatrixWorld(true);
     prize.add(socket);
@@ -247,41 +335,26 @@ export function continuation(f: Finishes) {
       ];
     const stopPoints: number[] = [];
     // A falling S-bend between stops, then a downward spiral around the station.
-    const descend = (
-      fromX: number,
-      fromY: number,
-      x: number,
-      y: number,
-      r: number,
-    ) => {
-      const top = y + 5.4 * s,
+    const descend = (fromX: number, fromY: number, i: number) => {
+      const x = xs[i],
+        r = radii[i],
+        top = ys[i] + 5.4 * s,
         drop = fromY - top;
       points.push(
         at(mix(fromX, x, 0.15) - 1.6 * s, fromY - drop * 0.3, 1.1 * s),
         at(mix(fromX, x, 0.6) + 1.4 * s, fromY - drop * 0.62, 0.4 * s),
         at(x - r * s * 0.55, top + 0.6 * s, 1.4 * s),
       );
-      const turns = 1.25,
-        steps = 14,
-        spiralTop = y + 4.2 * s,
-        spiralBottom = y - 3.15 * s;
-      for (let k = 0; k <= steps; k++) {
-        const t = k / steps,
-          a = Math.PI * 0.75 + t * turns * Math.PI * 2;
-        if (k === Math.round(steps * 0.45)) stopPoints.push(points.length);
-        points.push(
-          at(
-            x + Math.cos(a) * r * s,
-            mix(spiralTop, spiralBottom, t),
-            Math.sin(a) * r * s,
-          ),
-        );
+      const count = 14;
+      for (let k = 0; k <= count; k++) {
+        if (k === Math.round(count * 0.45)) stopPoints.push(points.length);
+        points.push(spiralAt(i, k / count, new T.Vector3()));
       }
     };
     let fromX = px,
       fromY = points[1].y;
     xs.forEach((x, i) => {
-      descend(fromX, fromY, x, ys[i], radii[i]);
+      descend(fromX, fromY, i);
       if (i < 2) {
         // Pass under the pedestal and keep falling out of its centre.
         points.push(
@@ -302,18 +375,20 @@ export function continuation(f: Finishes) {
       new T.Vector3(0, 0, 1),
       line.curve.getTangentAt(1),
     );
-    const samples = 3000;
+    const samples = 3000,
+      table = Array.from({ length: samples + 1 }, (_, k) =>
+        line.curve.getPointAt(k / samples),
+      );
     stopPoints.forEach((index, i) => {
-      const target = points[index];
       let best = 0,
         distance = Infinity;
-      for (let k = 0; k <= samples; k++) {
-        const d = line.curve.getPointAt(k / samples).distanceToSquared(target);
+      table.forEach((point, k) => {
+        const d = point.distanceToSquared(points[index]);
         if (d < distance) {
           distance = d;
           best = k / samples;
         }
-      }
+      });
       anchors[i + 1] = best;
     });
     anchors[0] = 0;
@@ -336,7 +411,14 @@ export function continuation(f: Finishes) {
     });
   };
 
-  const cameraAt = (travel: number, position: T.Vector3, aim: T.Vector3) => {
+  const cameraAt = (
+    travel: number,
+    dwell: [number, number, number],
+    finale: number,
+    reduced: boolean,
+    position: T.Vector3,
+    aim: T.Vector3,
+  ) => {
     const i = Math.min(2, Math.floor(clamp(travel, 0, 3))),
       e = clamp(travel - i),
       anchor = line.curve.getPointAt(mix(anchors[i], anchors[i + 1], e)),
@@ -355,11 +437,81 @@ export function continuation(f: Finishes) {
       .copy(framing[i].aim)
       .lerp(framing[i + 1].aim, e)
       .add(sway);
+    // While stopped, scroll orbits the camera around the station's aim point.
+    const near = [1, 2, 3].map((k) =>
+        Math.max(0, 1 - Math.abs(travel - k) * 2.5),
+      ),
+      yaw = reduced
+        ? 0
+        : near[0] * (dwell[0] - 0.5) * 0.5 +
+          near[1] * (dwell[1] - 0.5) * 0.36 +
+          near[2] * (dwell[2] - 0.5) * 0.4;
+    tmpB.copy(position).sub(aim).applyAxisAngle(up, yaw);
+    position.copy(aim).add(tmpB);
+    // The closing pull-back: up and away until the conduit above is in view.
+    position.z += finale * 17;
+    position.y += finale * 7.5;
+    aim.y += finale * 6.5;
+  };
+
+  /** Places a riding card on a spiral, turned outward and toward the viewer by focus. */
+  const ride = (
+    card: RideCard,
+    station: number,
+    t: number,
+    size: number,
+    camera: T.Camera,
+    visible: number,
+  ) => {
+    const sp = spirals[station],
+      a = START + t * TURNS * Math.PI * 2;
+    spiralAt(station, t, card.root.position);
+    tmpC.set(Math.cos(a), 0, Math.sin(a));
+    card.root.position.addScaledVector(
+      tmpC,
+      (0.25 + card.focus * 1.25) * sp.scale,
+    );
+    // The card in focus rises clear of the HUD, level with the station's heart.
+    card.root.position.y += card.focus * 1.7 * sp.scale;
+    euler.set(0, Math.atan2(tmpC.x, tmpC.z), 0);
+    outward.setFromEuler(euler);
+    card.root.lookAt(camera.position);
+    facing.copy(card.root.quaternion);
+    card.root.quaternion.copy(outward).slerp(facing, 0.3 + card.focus * 0.7);
+    card.root.scale.setScalar(
+      size * sp.scale * mix(1, 1.42, card.focus) * visible,
+    );
+    card.root.visible = visible > 0.01;
+  };
+  const springFocus = (
+    card: RideCard,
+    target: number,
+    dt: number,
+    reduced: boolean,
+  ) => {
+    if (reduced) {
+      card.focus = target;
+      card.focusV = 0;
+      return;
+    }
+    const next = spring(card.focus, card.focusV, target, dt, 9);
+    card.focus = next.position;
+    card.focusV = next.velocity;
   };
 
   const update = (frame: ContinuationFrame) => {
-    const { time: t, dt, animate, reduced, camera, work: m } = frame,
+    const {
+        time: t,
+        dt,
+        animate,
+        reduced,
+        camera,
+        work: m,
+        dwell,
+        finale,
+      } = frame,
       travel = clamp(frame.travel, 0, 3);
+    let busy = false;
     // The conduit is drawn just ahead of the camera, as on the way to the prize.
     const ahead = clamp(travel + 0.65, 0, 3),
       k = Math.min(2, Math.floor(ahead)),
@@ -369,16 +521,26 @@ export function continuation(f: Finishes) {
     line.setReveal(travel >= 2.999 ? 1 : reveal);
     const sinceSurge = now() - m.pulse,
       surge = sinceSurge >= 0 ? Math.exp(-sinceSurge * 1.6) : 0;
-    line.signal.uniforms.time.value = t;
-    line.signal.uniforms.surge.value = surge;
+    const signal = line.signal.uniforms;
+    signal.time.value = t;
+    signal.surge.value = surge;
+    // The finale sends a signal back up the whole conduit toward the prize.
+    signal.ret.value = 1 - finale;
+    signal.retPower.value =
+      smooth(0, 0.08, finale) * (1 - smooth(0.92, 1, finale));
     line.dustMat.uniforms.time.value = t;
     line.dustMat.uniforms.opacity.value = smooth(0, 0.3, travel);
-    line.root.visible = true;
-    // Only the stations near the camera render.
+    line.headHalo.material.color
+      .set("#ffd9a0")
+      .lerp(accent, smooth(0.2, 1.2, travel));
+    line.headHalo.scale.setScalar(1.4 + Math.sin(t * 6) * 0.15);
+    // Only the stations near the camera render, until the finale shows them all.
     stations.forEach((station, i) => {
-      station.visible = Math.abs(travel - (i + 1)) < 1.15;
+      station.visible = Math.abs(travel - (i + 1)) < 1.15 || finale > 0.01;
     });
-    // ---------------- Forge
+
+    // ---------------- Forge: boots on arrival, turns with scroll, rides the steps.
+    const boot = reduced ? 1 : smooth(0.45, 1, travel);
     if (reduced) state.completion = m.completion;
     else {
       const c = spring(
@@ -418,16 +580,28 @@ export function continuation(f: Finishes) {
       trackColors[track ? tracks.indexOf(track) : 5],
       reduced ? 1 : Math.min(1, dt * 3),
     );
+    const stepTarget = m.transmit === "sent" ? 3.6 : m.step;
+    if (reduced) state.step = stepTarget;
+    else {
+      const next = spring(state.step, state.stepV, stepTarget, dt, 7);
+      state.step = next.position;
+      state.stepV = next.velocity;
+    }
     if (fg.root.visible) {
+      fg.root.rotation.y = (dwell[0] - 0.5) * 1.1;
       fg.coreMat.color.copy(state.trackColor).multiplyScalar(0.6 + c * 0.9);
       fg.coreHalo.material.color.copy(state.trackColor);
-      fg.coreHalo.material.opacity = 0.25 + c * 0.75;
+      fg.coreHalo.material.opacity = (0.25 + c * 0.75) * boot;
       fg.coreHalo.scale.setScalar(1.6 + c * 1.6 + flash * 3);
-      fg.capsule.position.y = 0.1 + rise * 6.1 + Math.sin(t * 1.1) * 0.04;
-      fg.capsule.scale.setScalar(1 - smooth(0.7, 0.85, L) * 0.65 * (1 - back));
-      fg.capsule.rotation.y = t * 0.15 + rise * 4;
+      // Before arrival the capsule hangs high and the cage is folded open.
+      fg.capsule.position.y =
+        0.1 + rise * 6.1 + (1 - boot) * 3.4 + Math.sin(t * 1.1) * 0.04;
+      fg.capsule.scale.setScalar(
+        (1 - smooth(0.7, 0.85, L) * 0.65 * (1 - back)) * mix(0.7, 1, boot),
+      );
+      fg.capsule.rotation.y = t * 0.15 + rise * 4 + (1 - boot) * 2;
       fg.glass.uniforms.time.value = t;
-      fg.glass.uniforms.power.value = 0.9 + c * 0.6;
+      fg.glass.uniforms.power.value = (0.9 + c * 0.6) * mix(0.3, 1, boot);
       fg.liquid.uniforms.time.value = t;
       fg.liquid.uniforms.fill.value =
         c * (1 - smooth(0.7, 0.85, L)) + back * 0.97;
@@ -441,19 +615,20 @@ export function continuation(f: Finishes) {
       inverse.copy(fg.artifact.matrixWorld).invert();
       fg.shardData.forEach((shard, i) => {
         const a = smooth(shard.threshold, shard.threshold + 0.1, c),
-          angle = shard.orbit + t * shard.speed;
+          angle = shard.orbit + t * shard.speed,
+          spread = mix(1.8, 1, boot);
         tmpA
           .set(
-            Math.cos(angle) * shard.radius,
+            Math.cos(angle) * shard.radius * spread,
             shard.height + Math.sin(t * 0.7 + i) * 0.15,
-            Math.sin(angle) * shard.radius,
+            Math.sin(angle) * shard.radius * spread,
           )
           .applyMatrix4(fg.root.matrixWorld)
           .applyMatrix4(inverse);
         tmpB.copy(shard.target).multiplyScalar(1 + (1 - a) * 0.02);
         tmpA.lerp(tmpB, a * a * (3 - 2 * a));
         quat.setFromAxisAngle(shard.spin, (1 - a) * (t * 1.4 + i));
-        scaleV.setScalar(0.65 + a * 0.55);
+        scaleV.setScalar((0.65 + a * 0.55) * mix(0.2, 1, boot));
         if (a > 0.98) quat.setFromUnitVectors(up, tmpB.normalize());
         matrix.compose(tmpA, quat, scaleV);
         fg.shards.setMatrixAt(i, matrix);
@@ -462,11 +637,12 @@ export function continuation(f: Finishes) {
       fg.gyros.forEach((g, i) => {
         const speed = (0.12 + c * 0.55 + open * 4) * (i % 2 ? -1 : 1);
         g.rotation.z += animate ? dt * speed : 0;
-        g.position.y = 0.1 + rise * (2 + i * 0.6);
-        g.scale.setScalar(1 + open * 0.12 * (i + 1));
+        g.position.y =
+          0.1 + rise * (2 + i * 0.6) + (1 - boot) * (2.5 + i * 1.4);
+        g.scale.setScalar((1 + open * 0.12 * (i + 1)) * mix(0.35, 1, boot));
       });
-      fg.arms.forEach((arm) => (arm.rotation.z = -open * 0.75));
-      fg.tickRing.rotation.y = -t * 0.08;
+      fg.arms.forEach((arm) => (arm.rotation.z = -(open + (1 - boot)) * 0.75));
+      fg.tickRing.rotation.y = -t * 0.08 - dwell[0] * 1.6;
       fg.beamMesh.visible = (L > 0.15 && L < 0.98) || (back > 0 && back < 1);
       fg.beam.uniforms.time.value = t;
       fg.beam.uniforms.power.value =
@@ -474,69 +650,93 @@ export function continuation(f: Finishes) {
         Math.sin(back * Math.PI) * 0.7;
       fg.vortex.uniforms.time.value = t;
       fg.vortex.uniforms.power.value =
-        0.18 + smooth(0.1, 0.5, L) * 0.9 + (m.transmit === "sent" ? 0.2 : 0);
+        (0.18 + smooth(0.1, 0.5, L) * 0.9 + (m.transmit === "sent" ? 0.2 : 0)) *
+        boot;
       fg.portal.rotation.y = t * 0.2;
       fg.portalHalo.material.opacity =
-        0.2 + flash * 0.8 + (m.transmit === "sent" ? 0.35 : 0);
+        (0.2 + flash * 0.8 + (m.transmit === "sent" ? 0.35 : 0)) * boot;
       const burst = smooth(0.7, 1, L);
       fg.burst.scale.setScalar(1.4 + burst * 6);
       (fg.burst.material as T.MeshBasicMaterial).opacity =
         L > 0.7 && L < 1 ? (1 - burst) * 0.9 : 0;
     }
-    // ---------------- Oracle: scroll turns the orbit; each question faces the viewer.
+    // Step plates ride the forge's spiral; the form's current step comes to the front.
+    steps.forEach((card, i) => {
+      const done = m.transmit === "sent" || i < m.step,
+        active = !done && i === m.step;
+      springFocus(card, active ? 1 : 0, dt, reduced);
+      const position =
+          FRONT + (i - state.step) * 0.19 + (dwell[0] - 0.5) * 0.08,
+        fade =
+          smooth(FRONT - 0.26, FRONT - 0.12, position) *
+          (1 - smooth(0.93, 1, position)) *
+          boot *
+          (fg.root.visible ? 1 : 0);
+      ride(card, 0, position, 0.38, camera, fade);
+      card.nebula.uniforms.time.value = t;
+      card.nebula.uniforms.power.value = active ? 1 : done ? 0.75 : 0.45;
+      card.rim.color.copy(active ? white : teal);
+      card.rim.opacity = active
+        ? 0.55 + Math.sin(t * 3) * 0.12
+        : done
+          ? 0.4 + flash
+          : 0;
+      busy ||= Math.abs(card.focusV) > 1e-3;
+    });
+    busy ||= Math.abs(state.stepV) > 1e-3 || Math.abs(state.completionV) > 1e-3;
+
+    // ---------------- Oracle: questions ride the wire; each scroll brings the next round.
+    const count = faqs.length,
+      phase = clamp(frame.faqPhase, 0, count - 1),
+      active = Math.round(phase),
+      oracleBoot = reduced ? 1 : smooth(1.45, 2, travel);
     if (or.root.visible) {
-      const count = or.tokens.length,
-        phase = clamp(frame.faqPhase, 0, count - 1),
-        active = Math.round(phase),
-        bearing =
-          Math.atan2(
-            camera.position.z - or.root.position.z,
-            camera.position.x - or.root.position.x,
-          ) + 0.35,
-        goal = bearing - (phase / count) * Math.PI * 2,
-        turn = wrap(goal - state.orbit);
-      if (reduced) state.orbit += turn;
-      else {
-        const o = spring(
-          state.orbit,
-          state.orbitV,
-          state.orbit + turn,
-          dt,
-          4.2,
-        );
-        state.orbit = o.position;
-        state.orbitV = o.velocity;
-      }
       or.plasma.uniforms.time.value = t;
-      or.plasma.uniforms.pulse.value = surge;
-      or.core.rotation.set(t * 0.21, t * 0.33, 0);
-      or.coreShell.rotation.set(-t * 0.12, -t * 0.18, 0);
+      or.plasma.uniforms.pulse.value =
+        surge + Math.max(0, 1 - Math.abs(phase - active) * 4) * 0.4;
+      or.core.rotation.set(t * 0.21 + phase * 0.6, t * 0.33 + phase * 0.9, 0);
+      or.coreShell.rotation.set(-t * 0.12 - phase * 0.3, -t * 0.18, 0);
       (or.coreShell.material as T.ShaderMaterial).uniforms.time.value = t;
+      // The armillary turns a step for every question, like the helix per fact.
+      or.sphere.rotation.y = phase * 0.55;
+      or.sphere.scale.setScalar(mix(0.4, 1, oracleBoot));
       or.rings.forEach((r, i) => {
         r.rotation.x += animate ? dt * (0.08 + i * 0.05) : 0;
         r.rotation.y += animate ? dt * (0.05 - i * 0.03) : 0;
       });
-      or.tokens.forEach((token, i) => {
-        const isActive = i === active;
-        token.scale = mix(
-          token.scale,
-          isActive ? 1.55 : 1,
-          reduced ? 1 : Math.min(1, dt * 6),
+      or.glyphs.forEach((g) => {
+        const a = g.angle + t * g.speed + phase * 0.25;
+        g.sprite.position.set(
+          Math.cos(a) * g.radius,
+          g.y + Math.sin(t * 0.5 + g.angle * 3) * 0.3,
+          Math.sin(a) * g.radius - 1,
         );
-        const angle = token.base + state.orbit,
-          radius = 3.2 + (isActive ? 0.75 : 0);
-        token.root.position.set(
-          Math.cos(angle) * radius,
-          Math.sin(angle * 2 + t * 0.6) * 0.22 + (isActive ? 0.25 : 0),
-          Math.sin(angle) * radius,
-        );
-        token.root.scale.setScalar(token.scale);
-        token.root.lookAt(camera.position);
-        token.body.opacity = 1;
-        token.face.opacity = 1;
-        token.edge.visible = isActive;
       });
-      const target = or.tokens[active].root;
+    }
+    questions.forEach((card, i) => {
+      springFocus(
+        card,
+        Math.max(0, 1 - Math.abs(phase - i) * 1.4),
+        dt,
+        reduced,
+      );
+      const position = FRONT + (i - phase) * 0.15,
+        fade =
+          // Answered questions slip away up the wire instead of turning their backs.
+          smooth(FRONT - 0.21, FRONT - 0.1, position) *
+          (1 - smooth(0.9, 1, position)) *
+          oracleBoot *
+          (or.root.visible ? 1 : 0);
+      ride(card, 1, position, 0.44, camera, fade);
+      card.nebula.uniforms.time.value = t;
+      card.nebula.uniforms.power.value = 0.45 + card.focus * 0.55;
+      card.rim.color.copy(violet).lerp(white, card.focus * 0.5);
+      card.rim.opacity = card.focus * 0.6;
+      busy ||= Math.abs(card.focusV) > 1e-3;
+    });
+    // A beam from the core to the question at the front.
+    if (or.root.visible) {
+      const target = questions[active].root;
       target.getWorldPosition(tmpA);
       or.root.worldToLocal(tmpA);
       tmpB.set(0, 0.55, 0);
@@ -547,16 +747,11 @@ export function continuation(f: Finishes) {
         tmpA.clone().sub(tmpB).normalize(),
       );
       or.beam.scale.set(1 + surge * 2, length, 1 + surge * 2);
-      or.glyphs.forEach((g) => {
-        const a = g.angle + t * g.speed;
-        g.sprite.position.set(
-          Math.cos(a) * g.radius,
-          g.y + Math.sin(t * 0.5 + g.angle * 3) * 0.3,
-          Math.sin(a) * g.radius - 1,
-        );
-      });
+      or.beam.visible = oracleBoot > 0.5;
     }
-    // ---------------- Signal loop: the conduit terminates here.
+
+    // ---------------- Signal loop: the conduit plugs in, the loop wakes, tags circulate.
+    const signalBoot = reduced ? 1 : smooth(2.5, 3, travel);
     if (sg.root.visible) {
       state.loopX = mix(
         state.loopX,
@@ -570,26 +765,44 @@ export function continuation(f: Finishes) {
       );
       sg.loop.rotation.set(
         state.loopX,
-        Math.sin(t * 0.22) * 0.38 + state.loopY,
+        Math.sin(t * 0.22) * 0.38 + state.loopY + (dwell[2] - 0.5) * 0.9,
         Math.sin(t * 0.17) * 0.04,
       );
+      sg.loop.scale.setScalar(mix(0.3, 1, signalBoot));
+      const wake = signalBoot * (1 + finale * 0.45);
       sg.signalMat.uniforms.time.value = t;
-      sg.signalMat.uniforms.surge.value = surge;
+      sg.signalMat.uniforms.surge.value = surge + finale;
       sg.waves.uniforms.time.value = t;
-      sg.waves.uniforms.surge.value = surge;
+      sg.waves.uniforms.surge.value = surge + finale * 0.8;
+      sg.wavePlane.scale.setScalar(Math.max(0.01, wake));
       sg.wavePlane.lookAt(camera.position);
-      sg.hubHalo.scale.setScalar(2.2 + Math.sin(t * 2.4) * 0.25 + surge * 2.5);
+      sg.hubHalo.scale.setScalar(
+        (2.2 + Math.sin(t * 2.4) * 0.25 + surge * 2.5) * signalBoot,
+      );
       sg.satellites.forEach((sat, i) => {
         sg.lemniscate.getPoint(
-          (((t * 0.06 + i / 3) % 1) + 1) % 1,
+          (((t * 0.06 + i / 3 + dwell[2] * 0.5) % 1) + 1) % 1,
           sat.position,
         );
+      });
+      // Organiser tags travel the figure-eight as you scroll.
+      chips.forEach((tag, i) => {
+        sg.lemniscate.getPoint(
+          (((i / chips.length + 0.1 + dwell[2] * 0.45 + t * 0.008) % 1) + 1) %
+            1,
+          tag.mesh.position,
+        );
+        tag.mesh.position.z += 0.9;
+        tag.mesh.position.y += 0.5;
+        tag.mesh.lookAt(camera.position);
+        tag.mesh.scale.setScalar(1.05 * signalBoot);
+        tag.material.opacity = smooth(0.4, 1, signalBoot);
       });
     }
     terminal.visible = travel > 2;
     return (
-      Math.abs(state.completionV) > 1e-3 ||
-      Math.abs(state.orbitV) > 1e-3 ||
+      busy ||
+      Math.abs(state.loopX - frame.pointerY * 0.3) > 1e-3 ||
       m.transmit === "sending" ||
       surge > 0.01
     );

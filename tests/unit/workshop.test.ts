@@ -66,6 +66,20 @@ describe("the continuation after the prize", () => {
       expect(c.submit + c.faq + c.contact).toBeLessThan(0.05);
     }
   });
+  it("never leaves a stretch of scroll idle", () => {
+    // Between 0.02 and the end, either the camera travels, a station's dwell
+    // advances, or the finale pulls back: every step of scroll moves something.
+    const step = 0.004;
+    for (let a = 0.02; a < 1 - step; a += step) {
+      const x = afterChapter(a),
+        y = afterChapter(a + step);
+      const moved =
+        Math.abs(y.travel - x.travel) +
+        y.dwell.reduce((sum, d, i) => sum + Math.abs(d - x.dwell[i]), 0) +
+        Math.abs(y.finale - x.finale);
+      expect(moved, `idle at ${a.toFixed(3)}`).toBeGreaterThan(0);
+    }
+  });
   it("scrubs through every question and lands each on its stop", () => {
     expect(faqPhase(afterStops.faq)).toBe(0);
     expect(faqPhase(afterStops.faqEnd)).toBe(faqs.length - 1);

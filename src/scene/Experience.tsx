@@ -782,7 +782,14 @@ function Factory({ model, onReady, onFact }: Props) {
     aim.y += ride.descent;
     // After the prize the camera keeps riding a wire: the conduit to the stations.
     if (onward.travel > 0)
-      parts.onward.cameraAt(onward.travel, camera.position, aim);
+      parts.onward.cameraAt(
+        onward.travel,
+        onward.dwell,
+        onward.finale,
+        m.reduced,
+        camera.position,
+        aim,
+      );
     const inspecting = applyInspection(
       camera,
       aim,
@@ -882,6 +889,8 @@ function Factory({ model, onReady, onFact }: Props) {
       p,
       m.reduced ? 0 : scrollImpulse.current,
     );
+    // The prize's coins stay with the prize once the camera rides on down the conduit.
+    if (onward.travel > 0.55) parts.coins.root.visible = false;
     gl.domElement.dataset.coinsVisible = String(parts.coins.root.visible);
     gl.domElement.dataset.coinPointer = hit
       .toArray()
@@ -890,6 +899,8 @@ function Factory({ model, onReady, onFact }: Props) {
 
     const onwardBusy = parts.onward.update({
       travel: onward.travel,
+      dwell: onward.dwell,
+      finale: onward.finale,
       faqPhase: faqPhase(m.after),
       time: t,
       dt,

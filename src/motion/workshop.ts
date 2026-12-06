@@ -37,7 +37,7 @@ export const afterStops = {
   submit: 0.18,
   faq: 0.44,
   faqEnd: 0.64,
-  contact: 0.95,
+  contact: 0.9,
 } as const;
 export function afterChapter(a: number) {
   return {
@@ -49,6 +49,18 @@ export function afterChapter(a: number) {
     submit: smooth(0.1, 0.15, a) * (1 - smooth(0.29, 0.33, a)),
     faq: smooth(0.39, 0.44, a) * (1 - smooth(0.67, 0.71, a)),
     contact: smooth(0.8, 0.86, a),
+    /**
+     * Scroll inside each stop (0..1), so no stretch of scroll is idle: the forge
+     * turns under an orbiting camera, the oracle's cards ride the wire, and the
+     * signal loop circulates its tags before the closing pull-back.
+     */
+    dwell: [
+      clamp((a - 0.135) / (0.3 - 0.135)),
+      clamp((a - 0.41) / (0.7 - 0.41)),
+      clamp((a - 0.81) / (1 - 0.81)),
+    ] as [number, number, number],
+    /** Closing pull-back that reveals the whole conduit above the signal loop. */
+    finale: smooth(0.9, 1, a),
   };
 }
 export function faqPhase(a: number, count = faqs.length) {

@@ -1,5 +1,4 @@
 import * as T from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Finishes } from "./builders";
 import { mesh, random } from "./builders";
 import { noiseGLSL } from "./FactoryParts";
@@ -415,38 +414,11 @@ gl_FragColor=vec4(color*(.25+streak)*edge*power,1.);}`,
 
 // ---------------------------------------------------------------- Oracle (FAQ)
 
-export function oracle(f: Finishes, glow: T.Texture, count: number) {
+export function oracle(f: Finishes, glow: T.Texture) {
   const root = new T.Group();
   const violet = "#b37bff";
   root.add(pedestal(f, violet, 0.9));
-  // Suspension stem descending from above, like the hero chandelier.
-  mesh(new T.CylinderGeometry(0.05, 0.05, 6, 12), f.chrome, root, 0, 7.2, 0);
-  const crown = mesh(
-    new T.CylinderGeometry(0.35, 1.15, 0.38, 48),
-    f.chrome,
-    root,
-    0,
-    4.35,
-    0,
-  );
-  crown.rotation.y = 0.3;
-  rimRing(1.12, 4.18, violet, root, 0.025);
-  const drops = new T.InstancedMesh(
-    new T.OctahedronGeometry(0.1, 0),
-    f.pearl,
-    10,
-  );
   const m = new T.Matrix4();
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    m.makeScale(0.8, 1.9, 0.8).setPosition(
-      Math.cos(a) * 1.05,
-      3.85 - (i % 2) * 0.2,
-      Math.sin(a) * 1.05,
-    );
-    drops.setMatrixAt(i, m);
-  }
-  root.add(drops);
   // Column from pedestal to sphere.
   mesh(
     new T.CylinderGeometry(0.12, 0.22, 2.6, 24),
@@ -505,62 +477,6 @@ c+=colorA*f*1.6+colorB*pulse*.8;gl_FragColor=vec4(c,1.);}`,
     return g;
   });
 
-  // Question tokens orbiting on a tilted ellipse, one per FAQ entry.
-  const orbit = new T.Group();
-  orbit.position.y = 0.55;
-  orbit.rotation.x = 0.16;
-  root.add(orbit);
-  const tokenGeo = new RoundedBoxGeometry(0.72, 0.72, 0.14, 4, 0.08);
-  const tokens = Array.from({ length: count }, (_, i) => {
-    const g = new T.Group();
-    orbit.add(g);
-    const body = new T.MeshPhysicalMaterial({
-      color: "#2a2142",
-      metalness: 0.7,
-      roughness: 0.22,
-      clearcoat: 1,
-      transparent: true,
-    });
-    mesh(tokenGeo, body, g);
-    const face = new T.MeshBasicMaterial({
-      map: textTexture([
-        {
-          text: String(i + 1).padStart(2, "0"),
-          font: "700 64px Syne, sans-serif",
-          y: 104,
-          color: "#f1e6ff",
-        },
-        {
-          text: "?",
-          font: "700 70px Syne, sans-serif",
-          y: 178,
-          color: "#c79cff",
-        },
-      ]),
-      transparent: true,
-      toneMapped: false,
-      depthWrite: false,
-    });
-    const front = mesh(new T.PlaneGeometry(0.64, 0.64), face, g, 0, 0, 0.075);
-    front.renderOrder = 2;
-    const back = front.clone();
-    back.rotation.y = Math.PI;
-    back.position.z = -0.075;
-    g.add(back);
-    const edge = rimRing(0.47, 0, violet, g, 0.012);
-    edge.rotation.x = 0;
-    edge.scale.set(1, 1, 1);
-    edge.visible = false;
-    return {
-      root: g,
-      body,
-      face,
-      edge,
-      base: (i / count) * Math.PI * 2,
-      scale: 1,
-      dim: 1,
-    };
-  });
   const beam = mesh(
     new T.CylinderGeometry(0.02, 0.02, 1, 8, 1, true),
     new T.MeshBasicMaterial({
@@ -586,13 +502,13 @@ c+=colorA*f*1.6+colorB*pulse*.8;gl_FragColor=vec4(c,1.);}`,
     256,
   );
   const rand = random(431);
-  const glyphs = Array.from({ length: 22 }, () => {
+  const glyphs = Array.from({ length: 14 }, () => {
     const sprite = new T.Sprite(
       new T.SpriteMaterial({
         map: glyphTexture,
         color: rand() > 0.5 ? "#c79cff" : "#ff9be0",
         transparent: true,
-        opacity: 0.25,
+        opacity: 0.14,
         depthWrite: false,
         blending: T.AdditiveBlending,
         toneMapped: false,
@@ -604,7 +520,7 @@ c+=colorA*f*1.6+colorB*pulse*.8;gl_FragColor=vec4(c,1.);}`,
     return {
       sprite,
       angle: rand() * Math.PI * 2,
-      radius: 3.6 + rand() * 3,
+      radius: 3.2 + rand() * 2.2,
       y: -2.6 + rand() * 6.5,
       speed: 0.04 + rand() * 0.08,
     };
@@ -619,8 +535,6 @@ c+=colorA*f*1.6+colorB*pulse*.8;gl_FragColor=vec4(c,1.);}`,
     coreShell,
     plasma,
     rings,
-    orbit,
-    tokens,
     beam,
     glyphs,
     light,
