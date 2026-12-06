@@ -17,6 +17,7 @@ import {
 import type { SubmissionDraft } from "../motion/workshop";
 import type { Touch } from "../motion/workshop";
 import { TrackGlyph } from "./glyphs";
+import GoogleSignIn from "./GoogleSignIn";
 
 const stages = [
   "Sealing the payload capsule",
@@ -85,7 +86,6 @@ export default function Submission({
   const [draft, setDraft] = useState<SubmissionDraft>(emptyDraft);
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState<boolean[]>([false, false, false, false]);
-  const [member, setMember] = useState("");
   const [tag, setTag] = useState("");
   const [dragging, setDragging] = useState(false);
   const [phase, setPhase] = useState<"form" | "sending" | "sent">("form");
@@ -221,12 +221,6 @@ export default function Submission({
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  const addMember = () => {
-    const name = member.trim();
-    if (!name || draft.members.length >= 3) return;
-    set("members", [...draft.members, name]);
-    setMember("");
-  };
   const addTag = (value: string) => {
     const t = value.trim().replace(/,$/, "");
     if (!t || draft.stack.includes(t) || draft.stack.length >= 10) return;
@@ -250,8 +244,8 @@ export default function Submission({
             Transmit your build<span>.</span>
           </h2>
           <p className="uplink-caption">
-            Charge the capsule with your crew, build and proof, then send it to
-            the judges.
+            Sign in, charge the capsule with your build and proof, then send it
+            to the judges.
           </p>
         </header>
         <div className="console glass-panel" data-phase={phase}>
@@ -293,126 +287,11 @@ export default function Submission({
                     {submissionSteps[step].title}
                   </h3>
                   {step === 0 && (
-                    <div className="field-grid">
-                      <Field
-                        id={id("team")}
-                        label="Team name"
-                        error={show("teamName")}
-                      >
-                        <input
-                          id={id("team")}
-                          value={draft.teamName}
-                          autoComplete="organization"
-                          placeholder="The Impossible Factory"
-                          aria-invalid={!!show("teamName")}
-                          aria-describedby={
-                            show("teamName") ? id("team-error") : undefined
-                          }
-                          onChange={(e) => set("teamName", e.target.value)}
-                        />
-                      </Field>
-                      <Field
-                        id={id("teamid")}
-                        label="Team ID"
-                        hint="Issued with your shortlist email."
-                        error={show("teamId")}
-                      >
-                        <input
-                          id={id("teamid")}
-                          value={draft.teamId}
-                          placeholder="SSNH-042"
-                          spellCheck={false}
-                          aria-invalid={!!show("teamId")}
-                          aria-describedby={
-                            show("teamId")
-                              ? id("teamid-error")
-                              : id("teamid-hint")
-                          }
-                          onChange={(e) =>
-                            set("teamId", e.target.value.toUpperCase())
-                          }
-                        />
-                      </Field>
-                      <Field
-                        id={id("email")}
-                        label="Team lead email"
-                        error={show("email")}
-                      >
-                        <input
-                          id={id("email")}
-                          type="email"
-                          autoComplete="email"
-                          value={draft.email}
-                          placeholder="lead@college.edu"
-                          aria-invalid={!!show("email")}
-                          aria-describedby={
-                            show("email") ? id("email-error") : undefined
-                          }
-                          onChange={(e) => set("email", e.target.value)}
-                        />
-                      </Field>
-                      <Field
-                        id={id("member")}
-                        label="Crew members"
-                        optional
-                        hint="Up to three teammates besides the lead."
-                        error={show("members")}
-                        counter={
-                          <span className="counter">
-                            {draft.members.length + 1}/4 aboard
-                          </span>
-                        }
-                      >
-                        <div className="chip-input">
-                          {draft.members.map((name, i) => (
-                            <span className="chip" key={name + i}>
-                              {name}
-                              <button
-                                type="button"
-                                aria-label={`Remove ${name}`}
-                                onClick={() =>
-                                  set(
-                                    "members",
-                                    draft.members.filter((_, j) => j !== i),
-                                  )
-                                }
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                          <input
-                            id={id("member")}
-                            value={member}
-                            placeholder={
-                              draft.members.length >= 3
-                                ? "Crew is full"
-                                : "Name, then Enter"
-                            }
-                            aria-invalid={!!show("members")}
-                            aria-describedby={
-                              show("members")
-                                ? id("member-error")
-                                : id("member-hint")
-                            }
-                            onChange={(e) => setMember(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                addMember();
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="chip-add"
-                            onClick={addMember}
-                          >
-                            Add
-                          </button>
-                        </div>
-                      </Field>
-                    </div>
+                    <GoogleSignIn
+                      account={draft.account}
+                      error={show("account")}
+                      onChange={(account) => set("account", account)}
+                    />
                   )}
                   {step === 1 && (
                     <div className="field-grid">
@@ -735,12 +614,11 @@ export default function Submission({
                     <div className="review">
                       <dl className="manifest">
                         <div>
-                          <dt>Crew</dt>
+                          <dt>Lead</dt>
                           <dd>
-                            {draft.teamName || "—"}
+                            {draft.account?.name || "Not signed in"}
                             <small>
-                              {draft.teamId || "No team ID"} ·{" "}
-                              {draft.members.length + 1} aboard
+                              {draft.account?.email ?? "Sign in with Google"}
                             </small>
                           </dd>
                         </div>
@@ -877,12 +755,12 @@ export default function Submission({
                   <div className="receipt-body">
                     <dl>
                       <div>
-                        <dt>Crew</dt>
-                        <dd>{draft.teamName}</dd>
+                        <dt>Lead</dt>
+                        <dd>{draft.account?.name}</dd>
                       </div>
                       <div>
-                        <dt>Team ID</dt>
-                        <dd>{draft.teamId}</dd>
+                        <dt>Google account</dt>
+                        <dd>{draft.account?.email}</dd>
                       </div>
                       <div>
                         <dt>Build</dt>

@@ -61,7 +61,7 @@ export const stackSuggestions = [
 ] as const;
 
 export const submissionSteps = [
-  { id: "team", label: "Crew", title: "Identify your crew" },
+  { id: "account", label: "Sign in", title: "Sign in with Google" },
   { id: "project", label: "Build", title: "Describe the build" },
   { id: "proof", label: "Proof", title: "Attach the proof" },
   { id: "transmit", label: "Transmit", title: "Seal and transmit" },
@@ -155,7 +155,7 @@ export const faqs: {
     category: "submission",
     question: "How do finalists submit their build?",
     answer:
-      "Through the submission console on this page: team details, project summary, repository, demo and deck. The console is currently a frontend preview, so nothing is uploaded yet.",
+      "Through the submission console on this page: the team lead signs in with Google, then adds the project summary, repository, demo and deck. The console is currently a frontend preview, so nothing is uploaded yet.",
   },
   {
     id: "mentors",

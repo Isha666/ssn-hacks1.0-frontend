@@ -73,11 +73,14 @@ export const faqStop = (index: number, count = faqs.length) =>
   afterStops.faq +
   (index / Math.max(1, count - 1)) * (afterStops.faqEnd - afterStops.faq);
 
-export interface SubmissionDraft {
-  teamName: string;
-  teamId: string;
+/** The team lead's Google account. Demo only: no Google service is contacted. */
+export interface LeadAccount {
+  name: string;
   email: string;
-  members: string[];
+}
+
+export interface SubmissionDraft {
+  account: LeadAccount | null;
   title: string;
   track: TrackId | "";
   pitch: string;
@@ -92,10 +95,7 @@ export interface SubmissionDraft {
 }
 
 export const emptyDraft = (): SubmissionDraft => ({
-  teamName: "",
-  teamId: "",
-  email: "",
-  members: [],
+  account: null,
   title: "",
   track: "",
   pitch: "",
@@ -111,6 +111,9 @@ export const emptyDraft = (): SubmissionDraft => ({
 
 export type DraftErrors = Partial<Record<keyof SubmissionDraft, string>>;
 
+export const isEmail = (value: string) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+
 const isUrl = (value: string) => {
   try {
     const url = new URL(value);
@@ -125,7 +128,7 @@ export const DESCRIPTION_MIN = 60;
 export const DECK_LIMIT = 25 * 1024 * 1024;
 
 export const stepFields: (keyof SubmissionDraft)[][] = [
-  ["teamName", "teamId", "email", "members"],
+  ["account"],
   ["title", "track", "pitch", "description"],
   ["repo", "demo", "video", "deck", "stack"],
   ["original", "rules"],
@@ -133,13 +136,8 @@ export const stepFields: (keyof SubmissionDraft)[][] = [
 
 export function validateDraft(d: SubmissionDraft): DraftErrors {
   const e: DraftErrors = {};
-  if (d.teamName.trim().length < 2) e.teamName = "Enter your team name.";
-  if (!/^SSNH-\d{3}$/i.test(d.teamId.trim()))
-    e.teamId = "Use the team ID format SSNH-000.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim()))
-    e.email = "Enter a valid email address.";
-  if (d.members.length > 3)
-    e.members = "A team has at most four members including the lead.";
+  if (!d.account || !isEmail(d.account.email))
+    e.account = "Sign in with Google to continue.";
   if (d.title.trim().length < 3) e.title = "Give your project a title.";
   if (!d.track) e.track = "Choose the track you built for.";
   if (!d.pitch.trim()) e.pitch = "Write a one-line pitch.";
@@ -171,9 +169,7 @@ export const stepErrors = (errors: DraftErrors, step: number) =>
 export function draftCompletion(d: SubmissionDraft) {
   const errors = validateDraft(d);
   const required: (keyof SubmissionDraft)[] = [
-    "teamName",
-    "teamId",
-    "email",
+    "account",
     "title",
     "track",
     "pitch",

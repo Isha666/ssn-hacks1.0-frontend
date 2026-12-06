@@ -17,9 +17,7 @@ import { faqs } from "../../src/content/sections";
 
 const complete = (): SubmissionDraft => ({
   ...emptyDraft(),
-  teamName: "Quantum Ferrets",
-  teamId: "SSNH-042",
-  email: "lead@ssn.edu.in",
+  account: { name: "Asha Raman", email: "asha.raman@gmail.com" },
   title: "Tidewatch",
   track: "t3",
   pitch: "Flood forecasting for coastal wards.",
@@ -95,14 +93,24 @@ describe("the submission console", () => {
     expect(draftCompletion(emptyDraft())).toBe(0);
   });
   it("reports errors on the step that owns each field", () => {
-    const errors = validateDraft({ ...complete(), teamId: "42", repo: "nope" });
-    expect(stepErrors(errors, 0)).toEqual(["teamId"]);
+    const errors = validateDraft({
+      ...complete(),
+      account: null,
+      repo: "nope",
+    });
+    expect(stepErrors(errors, 0)).toEqual(["account"]);
     expect(stepErrors(errors, 1)).toEqual([]);
     expect(stepErrors(errors, 2)).toEqual(["repo"]);
   });
-  it("enforces the four-member limit and repository hosts", () => {
+  it("requires a Google sign-in and an allowed repository host", () => {
+    expect(validateDraft({ ...complete(), account: null }).account).toMatch(
+      /Sign in with Google/,
+    );
     expect(
-      validateDraft({ ...complete(), members: ["a", "b", "c", "d"] }).members,
+      validateDraft({
+        ...complete(),
+        account: { name: "Asha", email: "not-an-email" },
+      }).account,
     ).toBeTruthy();
     expect(
       validateDraft({ ...complete(), repo: "https://example.com/x" }).repo,

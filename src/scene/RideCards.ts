@@ -115,7 +115,7 @@ export function stepTexture(index: number) {
   c.font = "500 19px Space";
   c.fillText(
     [
-      "TEAM NAME · TEAM ID · LEAD EMAIL · CREW",
+      "GOOGLE ACCOUNT · TEAM LEAD · DEMO SIGN-IN",
       "TITLE · TRACK · PITCH · DESCRIPTION",
       "REPOSITORY · DEMO · VIDEO · DECK",
       "ORIGINAL WORK · RULES · SEAL",

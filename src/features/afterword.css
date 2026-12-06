@@ -1761,3 +1761,206 @@
   opacity: 0;
   visibility: hidden;
 }
+
+/* ---------- Sign in with Google (demo) ---------- */
+.google-signin {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.google-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #cfc9e6;
+}
+/* Google's light sign-in button: white face, grey outline, four-colour mark. */
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 22px 0 16px;
+  border-radius: 999px;
+  border: 1px solid #747775;
+  background: #fff;
+  color: #1f1f1f;
+  font:
+    500 15px/1 "Roboto",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.01em;
+  box-shadow: 0 6px 22px #0006;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s,
+    background 0.2s;
+}
+.google-button:hover {
+  background: #f8f9fa;
+  box-shadow:
+    0 6px 26px #0007,
+    0 0 0 4px #3cf7c81f;
+  transform: translateY(-1px);
+}
+.google-button:focus-visible,
+.google-signin button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.google-button[aria-invalid="true"] {
+  box-shadow:
+    0 6px 22px #0006,
+    0 0 0 3px #ff5d8040;
+}
+.google-chooser {
+  width: min(100%, 400px);
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid #ffffff1f;
+  background: #0b0b18e6;
+  box-shadow:
+    0 18px 50px #000a,
+    inset 0 1px 0 #ffffff14;
+  animation: chip-in 0.25s ease-out;
+}
+.google-chooser header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.google-chooser header b,
+.google-who b {
+  display: block;
+  font-size: 15px;
+  color: var(--ink);
+}
+.google-chooser header small,
+.google-who small {
+  display: block;
+  font-size: 13px;
+  color: #9d98b8;
+  overflow-wrap: anywhere;
+}
+.google-chooser ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.google-chooser li button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid #ffffff14;
+  background: #ffffff08;
+  text-align: left;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.google-chooser li button:hover {
+  background: #ffffff12;
+  border-color: #3cf7c855;
+}
+.google-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3cf7c8, #8a6cff);
+  color: #07070f;
+  font-weight: 700;
+  font-size: 16px;
+}
+.google-avatar.other {
+  background: #ffffff14;
+  color: var(--ink);
+}
+.google-other {
+  display: grid;
+  gap: 8px;
+}
+.google-other label {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ddd6f2;
+}
+.afterword .google-other input[aria-invalid="true"] {
+  border-color: #ff7d98aa;
+  background: #ff7d9833;
+}
+.google-continue {
+  justify-self: end;
+  margin-top: 4px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(135deg, #e9fffa, #9ff5df);
+  color: #07070f;
+  font-weight: 600;
+}
+.google-cancel,
+.google-switch {
+  justify-self: start;
+  background: none;
+  border: 0;
+  padding: 6px 2px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.google-cancel:hover,
+.google-switch:hover {
+  color: var(--ink);
+}
+.google-account {
+  width: min(100%, 440px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid #3cf7c855;
+  background: linear-gradient(135deg, #3cf7c814, #8a6cff10);
+  box-shadow: 0 0 0 4px #3cf7c80f;
+  animation: chip-in 0.3s ease-out;
+}
+.google-who {
+  min-width: 0;
+  flex: 1;
+}
+.google-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 7px;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f1f1f;
+  font-size: 12px;
+  font-weight: 600;
+}
+.google-badge svg {
+  width: 15px;
+  height: 15px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .google-chooser,
+  .google-account {
+    animation: none;
+  }
+  .google-button:hover {
+    transform: none;
+  }
+}
