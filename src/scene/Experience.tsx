@@ -659,7 +659,7 @@ function Factory({ model, onReady, onFact }: Props) {
       card.root.visible = p > 0.07 && leave < 0.999;
       card.art.rotation.set(
         0.04,
-        t * 0.15 + i * 0.3 + (m.reduced ? 0 : focus * Math.PI * 0.85),
+        t * 0.15 + i * 0.3 + card.nebula.uniforms.time.value * 1.4,
         Math.sin(t * 0.2 + i) * 0.08,
       );
       card.nebula.uniforms.time.value =
@@ -688,7 +688,8 @@ function Factory({ model, onReady, onFact }: Props) {
     });
 
     const revealChest = smooth(0.938, 0.955, p);
-    const chestCycle = (1 - Math.cos((t * 2 * Math.PI) / 5.2)) * 0.5;
+    const chestPhase = (t % 5.2) / 5.2;
+    const chestCycle = (1 - Math.cos(chestPhase * 2 * Math.PI)) * 0.5;
     const opened = m.reduced
       ? 1
       : revealChest * mix(1, chestCycle, smooth(0.975, 0.99, p));
@@ -895,6 +896,8 @@ function Factory({ model, onReady, onFact }: Props) {
       p,
       m.reduced ? 0 : scrollImpulse.current,
       opened,
+      chestPhase,
+      p >= 0.99 && !m.reduced,
     );
     gl.domElement.dataset.coinsVisible = String(parts.coins.root.visible);
     gl.domElement.dataset.coinPointer = hit
