@@ -721,6 +721,17 @@ export default function App() {
               About
             </a>
             <a
+              href="#brochure"
+              aria-current={section === "brochure" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                setMenuOpen(false);
+                navigate(stops.brochure, "brochure");
+              }}
+            >
+              Brochure
+            </a>
+            <a
               href="#prizes"
               aria-current={section === "prizes" ? "location" : undefined}
               onClick={(e) => {
@@ -828,6 +839,7 @@ export default function App() {
             aria-current={section === "brochure" ? "location" : undefined}
             onClick={(e) => {
               e.preventDefault();
+              setMenuOpen(false);
               navigate(stops.brochure, "brochure");
             }}
           >

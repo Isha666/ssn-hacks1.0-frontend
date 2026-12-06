@@ -51,7 +51,7 @@ for (const viewport of viewports)
       "true",
     );
     const navMenuToggle = page.locator(".nav-menu-toggle");
-    const clickNavSection = async (name: "About" | "Prizes") => {
+    const clickNavSection = async (name: "About" | "Brochure" | "Prizes") => {
       if (await navMenuToggle.isVisible()) {
         await navMenuToggle.click();
         await page
@@ -130,7 +130,7 @@ for (const viewport of viewports)
     expect(Math.abs(source[0])).toBeLessThan(1);
     expect(Math.abs(source[1])).toBeLessThan(1);
     await page.screenshot({ path: info.outputPath("description.png") });
-    await page.getByRole("link", { name: "Brochure", exact: true }).click();
+    await clickNavSection("Brochure");
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-progress",
       /0.89[789]/,
@@ -141,7 +141,7 @@ for (const viewport of viewports)
     for (const path of await page.locator(".brochure-mounts path").all())
       await expect(path).toHaveAttribute("d", /^M /);
     await page.screenshot({ path: info.outputPath("book.png") });
-    await page.getByRole("link", { name: "Prizes", exact: true }).click();
+    await clickNavSection("Prizes");
 
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
