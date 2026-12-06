@@ -279,7 +279,7 @@ export default function App() {
     };
   }, []);
   const navigateAfter = useCallback(
-    (after: number, hash: string) => {
+    (after: number, hash: string, instant = false) => {
       if (!journey.current) return;
       navigationTween.current?.kill();
       if (failed) {
@@ -293,7 +293,7 @@ export default function App() {
       const { top, first, second } = ranges();
       window.scrollTo({
         top: top + first + second * after,
-        behavior: reduced ? "instant" : "smooth",
+        behavior: reduced || instant ? "instant" : "smooth",
       });
       history.replaceState(null, "", "#" + hash);
     },
@@ -492,41 +492,80 @@ export default function App() {
         }
         wake();
       };
-      gsap.to(model.current, {
-        scrollProgress: 1,
-        ease: "none",
-        onUpdate: () => {
-          model.current.progress = journeyProgress(
-            model.current.scrollProgress,
-          );
-          sync();
-        },
-        scrollTrigger: {
-          trigger: journey.current,
-          start: "top top",
-          endTrigger: split.current,
-          end: "top top",
-          scrub: reduced ? true : 0.3,
-          invalidateOnRefresh: true,
+      const journeyTween = gsap.fromTo(
+        model.current,
+        { scrollProgress: 0 },
+        {
+          scrollProgress: 1,
+          ease: "none",
           onUpdate: () => {
-            model.current.selected = null;
+            model.current.progress = journeyProgress(
+              model.current.scrollProgress,
+            );
+            sync();
+          },
+          scrollTrigger: {
+            trigger: journey.current,
+            start: "top top",
+            endTrigger: split.current,
+            end: "top top",
+            scrub: reduced ? true : 0.3,
+            invalidateOnRefresh: true,
+            onUpdate: () => {
+              model.current.selected = null;
+            },
           },
         },
-      });
-      gsap.to(model.current, {
-        after: 1,
-        ease: "none",
-        onUpdate: sync,
-        scrollTrigger: {
-          trigger: split.current,
-          start: "top top",
-          endTrigger: journey.current,
-          end: "bottom bottom",
-          scrub: reduced ? true : 0.3,
-          invalidateOnRefresh: true,
+      );
+      const afterTween = gsap.fromTo(
+        model.current,
+        { after: 0 },
+        {
+          after: 1,
+          ease: "none",
+          onUpdate: sync,
+          scrollTrigger: {
+            trigger: split.current,
+            start: "top top",
+            endTrigger: journey.current,
+            end: "bottom bottom",
+            scrub: reduced ? true : 0.3,
+            invalidateOnRefresh: true,
+          },
         },
-      });
+      );
+      // A reload can restore a deep scroll position without firing a scroll event,
+      // which would leave the scene and copy at the hero. The browser restores it
+      // after load, so apply the current position at each point it can land.
+      const settle = () => {
+        ScrollTrigger.refresh();
+        for (const tween of [journeyTween, afterTween]) {
+          const trigger = tween.scrollTrigger;
+          if (!trigger) continue;
+          // Measured from the trigger's own range: its cached progress can be stale.
+          tween.progress(
+            Math.min(
+              1,
+              Math.max(
+                0,
+                (scrollY - trigger.start) /
+                  Math.max(1, trigger.end - trigger.start),
+              ),
+            ),
+          );
+        }
+        model.current.progress = journeyProgress(model.current.scrollProgress);
+        sync();
+      };
+      const frame = requestAnimationFrame(settle),
+        timers = [300, 1000].map((ms) => setTimeout(settle, ms));
+      window.addEventListener("load", settle, { once: true });
       sync();
+      return () => {
+        cancelAnimationFrame(frame);
+        timers.forEach(clearTimeout);
+        window.removeEventListener("load", settle);
+      };
     },
     { scope: journey, dependencies: [reduced, failed], revertOnUpdate: true },
   );
@@ -541,7 +580,8 @@ export default function App() {
     }[location.hash.slice(1)];
     if (stop !== undefined) {
       const id = setTimeout(
-        () => navigateAfter(stop, location.hash.slice(1)),
+        // A deep link lands directly: a long smooth scroll on load can be cut short.
+        () => navigateAfter(stop, location.hash.slice(1), true),
         180,
       );
       return () => clearTimeout(id);
