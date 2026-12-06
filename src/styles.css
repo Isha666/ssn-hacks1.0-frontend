@@ -590,6 +590,12 @@ a:focus-visible {
   justify-content: space-between;
   align-items: center;
   gap: 20px;
+  /* A full-width strip: only its button takes clicks, so controls beneath it
+     (the last milestone in landscape phones) stay usable. */
+  pointer-events: none;
+}
+.stage-footer .motion-toggle {
+  pointer-events: auto;
 }
 .scroll-note {
   font-size: 10px;
@@ -1266,6 +1272,17 @@ a:focus-visible {
   .pill.small {
     padding: 9px 10px;
     font-size: 10px;
+  }
+}
+/* With the Register pill, the phone header needs a little less spacing to fit
+   beside the wordmark at 360px and 320px. */
+@media (max-width: 370px) {
+  .site-header nav {
+    gap: 5px;
+  }
+  .site-header nav > a.pill.small {
+    padding-left: 8px;
+    padding-right: 8px;
   }
 }
 /* The narrative sits on the cable only after the globe has released its core. */

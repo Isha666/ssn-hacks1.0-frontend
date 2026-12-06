@@ -117,7 +117,10 @@ for (const viewport of viewports)
     for (const path of await page.locator(".brochure-mounts path").all())
       await expect(path).toHaveAttribute("d", /^M /);
     await page.screenshot({ path: info.outputPath("description.png") });
-    await page.getByRole("link", { name: "Prizes", exact: true }).click();
+    // Phones hide the Prizes header link to fit Register; run the same handler.
+    const prizes = page.locator('.site-header nav a[href="#prizes"]');
+    if (await prizes.isVisible()) await prizes.click();
+    else await prizes.dispatchEvent("click");
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
       "prizes",
