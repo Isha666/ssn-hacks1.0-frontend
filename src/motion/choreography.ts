@@ -12,6 +12,7 @@ export const stops = {
   duration: 0.3933333333,
   finalists: 0.5066666667,
   members: 0.62,
+  brochure: 0.898,
   prizes: 0.985,
 } as const;
 export function chapter(p: number) {
@@ -21,7 +22,7 @@ export function chapter(p: number) {
     opening: smooth(0.64, 0.72, p),
     cards: smooth(0.075, 0.22, p) * (1 - smooth(0.65, 0.76, p)),
     dissolve: smooth(0.7, 0.84, p),
-    description: smooth(0.775, 0.82, p) * (1 - smooth(0.89, 0.935, p)),
+    description: smooth(0.775, 0.82, p) * (1 - smooth(0.846, 0.86, p)),
     prizes: smooth(0.94, 0.985, p),
   };
 }
@@ -59,7 +60,7 @@ export function spring(
 
 export const pathReveal = (progress: number) => smooth(0.76, 0.925, progress);
 
-export const journeyWarmth = (p: number) => smooth(0.77, 0.955, p);
+export const journeyWarmth = (p: number) => smooth(0.91, 0.955, p);
 export function helixTravel(p: number) {
   const phase = cardPhase(p);
   return {
@@ -68,7 +69,7 @@ export function helixTravel(p: number) {
   };
 }
 export function prizeArrival(p: number, index: number) {
-  const amount = clamp((p - (0.918 + index * 0.004)) / 0.043);
+  const amount = clamp((p - (0.937 + index * 0.003)) / 0.034);
   const offset =
     amount < 0.78
       ? 8 * (1 - (amount / 0.78) ** 2)

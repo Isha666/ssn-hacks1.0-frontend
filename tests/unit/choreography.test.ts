@@ -76,7 +76,7 @@ describe("the continuous factory journey", () => {
     expect(helixTravel(0.845).descent).toBeCloseTo(0);
   });
   it("warms the approach before the prize and staggers the dropping numerals", () => {
-    expect(journeyWarmth(0.865)).toBeGreaterThan(0.5);
+    expect(journeyWarmth(0.935)).toBeGreaterThan(0.5);
     expect(chapter(0.865).prizes).toBe(0);
     expect(prizeArrival(0.94, 0).offset).toBeLessThan(
       prizeArrival(0.94, 6).offset,

@@ -101,7 +101,13 @@ function Factory({ model, onReady, onFact }: Props) {
       prize = prizeMechanism(f),
       pendulums = createPendulums(prize.colliders),
       magic = magicField(),
-      coins = floatingCoins(gl.domElement.clientWidth < 650 ? 24 : 42),
+      coins = floatingCoins(
+        gl.domElement.clientWidth < 650
+          ? 24
+          : gl.domElement.clientWidth >= 1024
+            ? 66
+            : 42,
+      ),
       weave = weaveEntrance(engine.root),
       breakup = helixBreakup(engine.spiral),
       intake = umbilical(f.chrome),
@@ -378,7 +384,8 @@ function Factory({ model, onReady, onFact }: Props) {
     motion.current.y = pointerY.position;
     motion.current.vy = pointerY.velocity;
     const gather = smooth(0.09, 0.25, p),
-      travel = smooth(0.84, 0.935, p),
+      station = smooth(0.838, 0.891, p) * (1 - smooth(0.904, 0.945, p)),
+      travel = 0.65 * smooth(0.838, 0.891, p) + 0.35 * smooth(0.904, 0.945, p),
       warmth = journeyWarmth(p),
       ride = helixTravel(p),
       scale = phone ? 0.64 : portrait ? 0.86 : 1;
@@ -430,7 +437,14 @@ function Factory({ model, onReady, onFact }: Props) {
     gl.domElement.dataset.pathReveal = draw.toFixed(3);
     parts.intake.reveal.value = smooth(0.78, 1, formed);
     parts.outlet.reveal.value = smooth(0.69, 0.78, p);
-    thread.setReveal(draw);
+    const pipeEnd =
+      Math.floor(mix(draw, 0.20625, smooth(0.846, 0.873, p)) * 160) / 160;
+    thread.setReveal(pipeEnd);
+    gl.domElement.dataset.chainLinks = String(
+      thread.assembleChain(
+        0.12 * smooth(0.872, 0.89, p) + 0.88 * smooth(0.91, 0.932, p),
+      ),
+    );
     parts.weave.formation.value = formed;
     parts.weave.material.uniforms.formation.value = formed;
     parts.weave.material.uniforms.ratio.value = gl.getPixelRatio();
@@ -649,8 +663,15 @@ function Factory({ model, onReady, onFact }: Props) {
       );
       card.nebula.uniforms.time.value = 0;
     });
-    prize.root.visible = travel > 0.005;
-    prize.root.scale.setScalar(phone ? 0.48 : portrait ? 0.65 : 0.88);
+    const standBuild = smooth(0.932, 0.947, p);
+    gl.domElement.dataset.standBuild = standBuild.toFixed(3);
+    prize.root.visible = standBuild > 0;
+    const prizeScale = phone ? 0.48 : portrait ? 0.65 : 0.88;
+    prize.root.scale.set(
+      prizeScale,
+      prizeScale * (m.reduced ? 1 : standBuild),
+      prizeScale,
+    );
     prize.root.position.y = phone ? -1.1 : -0.9;
     prize.root.position.x = portrait ? 14 : 16.8;
     prize.root.rotation.y = -0.18;
@@ -662,7 +683,7 @@ function Factory({ model, onReady, onFact }: Props) {
       light.intensity = light.userData.power * warmth;
     });
 
-    const opened = m.reduced ? 1 : smooth(0.935, 0.955, p);
+    const opened = m.reduced ? 1 : smooth(0.938, 0.955, p);
     prize.lids.forEach((lid, i) => {
       const retract = smooth(0.6, 1, opened);
       lid.rotation.z = (i === 0 ? -1 : 1) * opened * 1.25;
@@ -745,6 +766,9 @@ function Factory({ model, onReady, onFact }: Props) {
     );
     camera.position.y += ride.descent;
     aim.y += ride.descent;
+    const offset = anchor.clone().sub(aim).multiplyScalar(station);
+    camera.position.add(offset);
+    aim.add(offset);
     const inspecting = applyInspection(
       camera,
       aim,
@@ -758,53 +782,66 @@ function Factory({ model, onReady, onFact }: Props) {
     parts.magic.root.quaternion.copy(camera.quaternion);
     parts.magic.root.translateZ(-15);
     // Two visible mount points connect the physical conduit to the HTML/CSS book spine.
-    const mountKey = [
-      p.toFixed(4),
-      size.width,
-      size.height,
-      m.view.yaw,
-      m.view.pitch,
-      m.view.zoom,
-      m.view.panX,
-      m.view.panY,
-    ].join(":");
-    if (p > 0.77 && p < 0.935 && bookMountKey.current !== mountKey) {
-      bookMountKey.current = mountKey;
-      const stage = gl.domElement.closest(".stage");
-      const book = stage?.querySelector<HTMLElement>(".folio-object");
-      const mounts = stage?.querySelector<SVGSVGElement>(".brochure-mounts");
-      if (p > 0.77 && p < 0.935 && book && mounts) {
-        const rect = book.getBoundingClientRect();
-        const host = gl.domElement.getBoundingClientRect();
-        const spineX = rect.left - host.left + 4;
-        const samples = Array.from({ length: 48 }, (_, i) => {
-          const projected = thread.pointAt((draw * i) / 47).project(camera);
-          return {
-            x: ((projected.x + 1) * host.width) / 2,
-            y: ((1 - projected.y) * host.height) / 2,
+    if (p >= 0.846) {
+      camera.updateMatrixWorld();
+      const key = [
+        size.width,
+        size.height,
+        p,
+        p < 0.94 ? Math.floor(t * 30) : 0,
+        ...camera.matrixWorld.elements,
+      ].join(":");
+      if (key !== bookMountKey.current) {
+        bookMountKey.current = key;
+        const stage = gl.domElement.closest(".stage");
+        const book = stage?.querySelector<HTMLElement>(".brochure-actions");
+        const mounts = stage?.querySelector<SVGSVGElement>(".brochure-mounts");
+        if (book && mounts) {
+          const project = (u: number) => {
+            const point = (
+              u === 1 ? thread.chainStart.clone() : thread.pointAt(u)
+            ).project(camera);
+            return {
+              x: ((1 + point.x) * size.width) / 2,
+              y: ((1 - point.y) * size.height) / 2,
+              z: point.z,
+            };
           };
-        }).filter(
-          (point) =>
-            point.x >= 0 &&
-            point.x <= host.width &&
-            point.y >= rect.top - host.top &&
-            point.y <= host.height,
-        );
-        mounts.setAttribute("viewBox", `0 0 ${host.width} ${host.height}`);
-        for (let i = 0; i < 2; i++) {
-          const endY = (i === 0 ? rect.bottom : rect.top) - host.top;
-          const point = samples.reduce(
-            (best, point) =>
-              Math.hypot(point.x - spineX, point.y - endY) <
-              Math.hypot(best.x - spineX, best.y - endY)
-                ? point
-                : best,
-            samples[0] ?? { x: spineX, y: endY },
-          );
-          mounts.children[i]?.setAttribute(
-            "d",
-            `M ${point.x} ${point.y} C ${point.x} ${endY}, ${spineX} ${point.y}, ${spineX} ${endY}`,
-          );
+          const center = project(0.65);
+          const ports = [project(pipeEnd), project(1)];
+          const depth = -thread
+            .pointAt(0.65)
+            .applyMatrix4(camera.matrixWorldInverse).z;
+          const visible = depth > 0.2 && ports.every((port) => port.z < 1);
+          book.style.visibility = mounts.style.visibility = visible
+            ? "visible"
+            : "hidden";
+          // A camera-facing book at a fixed wire coordinate. Recede as the prize takes focus.
+          const scale =
+            (14.5 / Math.max(1, depth)) * (1 - 0.68 * smooth(0.912, 0.94, p));
+          const half = (book.offsetHeight * scale) / 2;
+          book.style.transform = `translate(${center.x}px,${center.y}px) translate(-50%,-50%) scale(${scale})`;
+          const width = Math.max(3, book.offsetWidth * scale * 0.014);
+          mounts.style.setProperty("--silk-width", width + "px");
+          ports.forEach(({ x, y }, i) => {
+            const end = center.y + (i === 0 ? half : -half);
+            const bend = (y - end) * 0.62;
+            const slack = Math.min(
+              size.height * 0.13,
+              Math.hypot(x - center.x, y - end) * 0.48,
+            );
+            const gust = m.reduced
+              ? 0
+              : (1 - smooth(0.912, 0.94, p)) *
+                (0.42 * Math.sin(t * 1.7 + i) + 0.16 * Math.sin(t * 2.8 + i));
+            mounts.children[i + 2].setAttribute("r", String(width * 0.6));
+            mounts.children[i].setAttribute(
+              "d",
+              `M ${x} ${y} C ${x + slack * (i === 0 ? 1 + gust : -1 + gust)} ${y - slack * 0.32}, ${center.x - slack * (0.65 + gust)} ${end + bend}, ${center.x} ${end}`,
+            );
+            mounts.children[i + 2].setAttribute("cx", String(x));
+            mounts.children[i + 2].setAttribute("cy", String(y));
+          });
         }
       }
     }
@@ -836,7 +873,7 @@ function Factory({ model, onReady, onFact }: Props) {
       t,
       warmth,
       prize.root.position.x,
-      smooth(0.94, 0.975, p),
+      smooth(0.945, 0.975, p),
       hit,
       coinOrigin,
       dt,
