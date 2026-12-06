@@ -789,6 +789,8 @@ function Factory({ model, onReady, onFact, onTrack }: Props) {
     parts.outlet.root.visible = true;
 
     parts.magic.root.visible = p < 0.925 || onward.travel > 0.02;
+    // The second conduit hangs off Registration; skip drawing it earlier on.
+    parts.onward.root.visible = p > 2 || onward.travel > 0;
     parts.stars.visible = p < 0.925;
     parts.magic.material.uniforms.time.value = t;
     parts.magic.material.uniforms.progress.value = p;

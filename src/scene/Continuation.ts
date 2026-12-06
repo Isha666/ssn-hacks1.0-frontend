@@ -532,8 +532,10 @@ export function continuation(f: Finishes) {
       .lerp(accent, smooth(0.2, 1.2, travel));
     line.headHalo.scale.setScalar(1.4 + Math.sin(t * 6) * 0.15);
     // Only the stations near the camera render, until the finale shows them all.
+    // Nothing renders before the ride starts: the stations are far off-screen.
     stations.forEach((station, i) => {
-      station.visible = Math.abs(travel - (i + 1)) < 1.15 || finale > 0.01;
+      station.visible =
+        travel > 0.001 && (Math.abs(travel - (i + 1)) < 1.15 || finale > 0.01);
     });
 
     // ---------------- Forge: boots on arrival, turns with scroll, rides the steps.
