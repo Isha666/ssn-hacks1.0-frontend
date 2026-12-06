@@ -20,7 +20,7 @@ export function atmosphere() {
     },
     vertexShader:
       "varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}",
-    fragmentShader: `varying vec2 vUv;uniform float time,aspect,warmth;${noiseGLSL}void main(){vec2 p=vUv;float n=fbm(vec3(p*vec2(aspect,1.)*3.,time*.018));vec3 c=mix(vec3(.019,.018,.04),vec3(.083,.049,.022),warmth);float g=exp(-length((p-vec2(.87,.23))*vec2(2.,1.5))*3.);float h=exp(-length((p-vec2(.1,.1))*vec2(1.5,2.))*3.);c+=mix(vec3(.12,.035,.22),vec3(.35,.225,.092),warmth)*g*(.5+n)+mix(vec3(.015,.12,.13),vec3(.23,.143,.06),warmth)*h*(.4+n);float cloud=pow(max(0.,n-.3),3.)*.2;c+=vec3(.1,.06,.18)*cloud;gl_FragColor=vec4(c,1.);}`,
+    fragmentShader: `varying vec2 vUv;uniform float time,aspect,warmth;${noiseGLSL}void main(){vec2 p=vUv;float n=fbm(vec3(p*vec2(aspect,1.)*3.,time*.018));vec3 c=mix(vec3(.019,.018,.04),vec3(.083,.049,.022),warmth);float g=exp(-length((p-vec2(.87,.23))*vec2(2.,1.5))*3.);float h=exp(-length((p-vec2(.1,.1))*vec2(1.5,2.))*3.);c+=mix(vec3(.12,.035,.22),vec3(.35,.193,.065),warmth)*g*(.5+n)+mix(vec3(.015,.12,.13),vec3(.23,.119,.039),warmth)*h*(.4+n);float cloud=pow(max(0.,n-.3),3.)*.2;c+=vec3(.1,.06,.18)*cloud;gl_FragColor=vec4(c,1.);}`,
   });
   const root = new T.Mesh(new T.PlaneGeometry(2, 2), material);
   root.frustumCulled = false;
@@ -450,7 +450,7 @@ export function prizeMechanism(f: Finishes) {
     3.93,
     0,
   ).rotation.x = Math.PI / 2;
-  const light = new T.PointLight("#ffe1ae", 16, 14, 2);
+  const light = new T.PointLight("#ffd199", 16, 14, 2);
   light.position.set(0, 2.2, 3);
   root.add(light);
   const pedestalLight = new T.PointLight("#ffbb27", 1.5, 5, 2);

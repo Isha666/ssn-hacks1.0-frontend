@@ -13,7 +13,7 @@ export const stops = {
   finalists: 0.5066666667,
   members: 0.62,
   brochure: 0.898,
-  prizes: 0.985,
+  prizes: 0.995,
 } as const;
 export function chapter(p: number) {
   return {

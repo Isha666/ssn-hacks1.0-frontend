@@ -8,7 +8,7 @@ export function floatingCoins(count: number) {
     rand = random(771),
     dummy = new T.Object3D();
   const finish = new T.MeshStandardMaterial({
-    color: "#c8a351",
+    color: "#cf9641",
     emissive: "#d39d4a",
     emissiveIntensity: 0.06,
     metalness: 0.7,
@@ -19,8 +19,8 @@ export function floatingCoins(count: number) {
     envMapIntensity: 0.6,
   });
   const edge = new T.MeshStandardMaterial({
-    color: "#efd08a",
-    emissive: "#ffd78a",
+    color: "#f0bf69",
+    emissive: "#ffcb78",
     emissiveIntensity: 0.08,
     metalness: 0.55,
     roughness: 0.4,
@@ -125,13 +125,13 @@ export function floatingCoins(count: number) {
         Math.sin(a) * seed.radius * 0.73 + 0.5,
         seed.depth,
       );
-      const chase = i < 8 ? 0.82 : 0.07;
+      const chase = 0.18 + (i % 7) * 0.035;
       const bend = Math.max(-1, Math.min(1, scrollForce * 35));
       target.x += Math.sin(a * 2 + scroll * 9) * bend * 1.5;
       target.y += Math.cos(a * 3) * bend;
       target.z += Math.sin(a) * bend * 2;
       target.lerp(cursor, chase);
-      if (i < 8) {
+      if (i % 7 === 0) {
         target.x += Math.cos(a) * 0.45;
         target.y += Math.sin(a) * 0.45;
       }
@@ -149,7 +149,8 @@ export function floatingCoins(count: number) {
         build * (burstCoin ? T.MathUtils.smoothstep(flight, 0, 1) : 1),
       );
       if (burstCoin) {
-        target.y += Math.sin(flight * Math.PI) * 1.6;
+        target.y += Math.sin(flight * Math.PI) * 3.6;
+        target.z += Math.sin(flight * Math.PI) * 2.2;
       } else {
         const side = target.x < start.x ? -1 : 1;
         const edgeX = start.x + side * 0.85;
