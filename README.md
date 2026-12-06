@@ -12,6 +12,7 @@ Use Node 24 and pnpm 10.24.0, matching packageManager and the committed lockfile
 
 ```sh
 pnpm install --frozen-lockfile
+
 pnpm dev
 ```
 
