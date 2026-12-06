@@ -108,7 +108,7 @@ export function attachSceneInput(
       view.panY += dy * 0.012 * view.zoom;
     } else {
       view.yaw -= dx * 0.006;
-      view.pitch = MathUtils.clamp(view.pitch + dy * 0.006, -1.15, 1.15);
+      view.pitch = MathUtils.clamp(view.pitch + dy * 0.006, -1.42, 1.42);
     }
     e.preventDefault();
     invalidate();
@@ -176,7 +176,7 @@ export function attachSceneInput(
           view.pitch +
             (e.key === "ArrowUp" ? -0.12 : e.key === "ArrowDown" ? 0.12 : 0),
           -1.15,
-          1.15,
+          1.42,
         );
       }
       invalidate();

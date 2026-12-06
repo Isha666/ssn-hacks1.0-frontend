@@ -1,6 +1,6 @@
 # SSN Hacks 1.0: frontend team handoff
 
-Originally prepared 4 December 2026; reconciled with the implementation on 5 December 2026. Read the [canonical animation build specification](ANIMATION-BUILD-SPEC.md) first for exact construction, current timings and section status. Hero, About, brochure and Prizes are now implemented in this repository; Tracks, Timeline, Registration and Contact remain planned. The original Word copy is a historical planning artifact, not the current implementation contract.
+Originally prepared 4 December 2026; reconciled with the implementation on 5 December 2026. Read the [canonical animation build specification](ANIMATION-BUILD-SPEC.md) first for exact construction, current timings and section status. Hero, About, brochure, Prizes, Tracks and Timeline are implemented in this repository; Registration and Contact remain planned. The original Word copy is a historical planning artifact, not the current implementation contract.
 
 ## 1. Selected frontend stack
 
@@ -62,9 +62,9 @@ Use extruded text geometry or a small prepared mesh for the INR 70,000 sculpture
 
 ### Tracks: the curved wall
 
-Build a real semicircular tiled wall with five meaningful regions. The curved scaffold, varying depth and camera movement should reproduce the spatial wall reference. Scroll changes the wall pose; drag, direct selectors and keyboard navigation select a region, which pulls forward while remaining part of the wall.
+Tracks is implemented as a real semicircular tiled wall with five numbered bays and varying depth. Scroll follows the incoming cable and focuses the regions; persistent HTML selectors, arrow keys, focus and pointer hover select a region, which moves slightly forward while remaining part of the wall. The wall uses chrome rails, cyan trim and a local wire mesh threshold.
 
-Each specimen responds independently: galaxy arms rotate, crystals open, rings precess, a wireframe knot breathes, and cube faces unfold. Touch selection triggers the same response. Keep official descriptions in a readable adjacent HTML panel. Placeholder specimens are visual concepts, not official track categories.
+Each specimen has distinct geometry: crystals, nested rings, a flowing knot, unfolding cubes and a seeded spiral galaxy. Local ambient movement pauses under reduced motion. The readable HTML panel states that official names and descriptions are to be announced; the specimen forms do not imply official track categories. A WebGL fallback retains the heading, pending description and selectors. The outgoing cable port connects to the implemented Timeline; its exit conduit leads toward the planned Registration printer.
 
 ### Timeline and live clock
 
@@ -86,7 +86,7 @@ Keep confirmed facts, contacts, five track slots and milestones in src/content/e
 
 Self-host licensed fonts, the brochure and fallback artwork. Use Syne/Space Grotesk, converted to WOFF2 for production. Generated storyboard images are design references, never substitutes for live geometry. Geometry tools include TubeGeometry, CatmullRomCurve3, BufferGeometry, InstancedMesh and selected Three.js addons. Use GLSL only where it adds value: particles, plasma, light flow and flexible edges.
 
-The brochure confirms the dates, 24-hour format, five tracks, 30 finalists, team maximum and INR 70,000 pool. Exact hours, deadlines, track names, final registration fields, eligibility, judging rules and practical arrangements still need organiser confirmation.
+The brochure confirms the dates, 24-hour format, five tracks, 30 finalists, team maximum and INR 70,000 pool. Exact start time, deadlines, track names, final registration fields, eligibility, judging rules and practical arrangements still need organiser confirmation.
 
 ## 6. Performance and accessibility targets
 

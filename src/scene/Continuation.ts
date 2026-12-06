@@ -23,8 +23,8 @@ import type { WorkshopModel } from "../motion/workshop";
 import { faqs, tracks } from "../content/sections";
 
 /**
- * The journey after the prize. A second conduit, built like the first, drops out of
- * the ₹70,000 pedestal and spirals down around three stations: the Submission forge,
+ * The journey after Registration. A second conduit, built like the first, drops out of
+ * Registration's outgoing socket and spirals down around three stations: the Submission forge,
  * the FAQ oracle and the Contact signal loop, where it ends. One scroll value drives
  * everything together, as on the About helix: the comet head draws the wire ahead of
  * the camera, the forge boots and turns, cards ride the spirals, and the finale pulls
@@ -34,7 +34,7 @@ const SEGMENTS = 900,
   RADIAL = 8;
 const signalGLSL = `varying vec2 vUv;uniform float time,opacity,surge,head,ret,retPower;
 void main(){float beam=pow(max(0.,sin(vUv.y*6.283)),10.);
-vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*61.)*.5+.5);c=mix(vec3(1.,.65,.12),c,smoothstep(.0,.07,vUv.x));
+vec3 c=mix(vec3(.65,.2,1.),vec3(.3,1.,1.),sin(vUv.x*61.)*.5+.5);c=mix(vec3(.35,1.,.78),c,smoothstep(.0,.07,vUv.x));
 float run=pow(fract(vUv.x*26.-time*.45),10.)*(1.+surge*3.);
 float behind=head-vUv.x;float hot=behind>0.?exp(-behind*28.):0.;
 float back=exp(-abs(vUv.x-ret)*90.)*retPower;
@@ -88,7 +88,7 @@ function conduit(f: Finishes, glowMap: T.Texture) {
   const headHalo = new T.Sprite(
     new T.SpriteMaterial({
       map: glowMap,
-      color: "#ffd9a0",
+      color: "#a8ffe0",
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
@@ -121,7 +121,7 @@ function conduit(f: Finishes, glowMap: T.Texture) {
       },
     },
     vertexShader:
-      "attribute vec3 data;uniform float time,drawHead;uniform vec3 path[128];varying vec3 c;void main(){float t=fract(data.x+time*.02)*drawHead;float id=t*126.;int k=int(id);vec3 p=mix(path[k],path[k+1],fract(id));float a=data.y*6.283+time*.2;p+=vec3(cos(a),sin(a),sin(a*2.))*(.1+data.z*.18);c=mix(vec3(.7,.35,1.),vec3(.4,1.,.95),data.y);c=mix(vec3(1.,.72,.22),c,smoothstep(0.,.08,t));vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(16./-v.z,.8,2.8);}",
+      "attribute vec3 data;uniform float time,drawHead;uniform vec3 path[128];varying vec3 c;void main(){float t=fract(data.x+time*.02)*drawHead;float id=t*126.;int k=int(id);vec3 p=mix(path[k],path[k+1],fract(id));float a=data.y*6.283+time*.2;p+=vec3(cos(a),sin(a),sin(a*2.))*(.1+data.z*.18);c=mix(vec3(.7,.35,1.),vec3(.4,1.,.95),data.y);c=mix(vec3(.4,1.,.8),c,smoothstep(0.,.08,t));vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(16./-v.z,.8,2.8);}",
     fragmentShader:
       "varying vec3 c;uniform float opacity;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(c,exp(-r*r*22.)*.6*opacity);}",
   });
@@ -173,7 +173,7 @@ function conduit(f: Finishes, glowMap: T.Texture) {
 }
 
 export interface ContinuationFrame {
-  /** Station value along the conduit: 0 prize, 1 forge, 2 oracle, 3 signal loop. */
+  /** Station value along the conduit: 0 Registration, 1 forge, 2 oracle, 3 signal loop. */
   travel: number;
   /** Scroll inside each station's stop, 0..1. */
   dwell: [number, number, number];
@@ -224,18 +224,6 @@ export function continuation(f: Finishes) {
     sg = signalLoop(f, glowMap),
     stations = [fg.root, or.root, sg.root];
   root.add(line.root, ...stations);
-  // An outlet socket under the prize pedestal, where the second conduit leaves.
-  const socket = new T.Group();
-  mesh(new T.CylinderGeometry(0.2, 0.26, 0.24, 24), f.chrome, socket);
-  mesh(
-    new T.TorusGeometry(0.13, 0.025, 8, 32),
-    f.glow("#ffbf30", 3),
-    socket,
-    0,
-    0.13,
-    0,
-  ).rotation.x = Math.PI / 2;
-  socket.traverse((o) => (o.raycast = () => {}));
   // A terminal collar where the conduit enters the signal loop's pedestal.
   const terminal = mesh(
     new T.TorusGeometry(0.16, 0.05, 10, 32),
@@ -294,23 +282,37 @@ export function continuation(f: Finishes) {
   };
 
   /**
-   * The conduit drops out of the prize pedestal and keeps falling: it spirals down
-   * around each station (like the About helix around the chandelier), leaves through
-   * the pedestal and drops to the next one. The camera descends with it.
+   * The conduit leaves Registration's outgoing socket and keeps falling: it spirals
+   * down around each station (like the About helix around the chandelier), leaves
+   * through the pedestal and drops to the next one. The camera descends with it.
    */
-  const layout = (
-    prize: T.Object3D,
-    prizeFraming: { position: T.Vector3; aim: T.Vector3 },
-    portrait: boolean,
-    phone: boolean,
-  ) => {
-    const p = prize.scale.x,
+  const layout = (o: {
+    /** World point where the conduit leaves Registration. */
+    start: T.Vector3;
+    /** Registration's camera shot, where the ride begins. */
+    startFraming: { position: T.Vector3; aim: T.Vector3 };
+    /** Column the stations stand on, the reference height and their scale. */
+    x: number;
+    y: number;
+    scale: number;
+    /** The prize shot's camera relation, reused at every station. */
+    relation: {
+      toStation: number;
+      aimHeight: number;
+      eyeHeight: number;
+      distance: number;
+    };
+    portrait: boolean;
+    phone: boolean;
+  }) => {
+    const { portrait } = o,
+      p = o.scale,
       s = p * 1.08,
-      px = prize.position.x,
-      // Forge and signal loop sit where the prize sat; the oracle swaps sides with its copy.
+      px = o.x,
+      // Forge and signal loop share a column; the oracle swaps sides with its copy.
       shift = portrait ? 0 : 5.6,
       xs = [px, px - shift, px],
-      ys = [1, 2, 3].map((i) => prize.position.y - i * Math.max(17.5 * p, 14)),
+      ys = [1, 2, 3].map((i) => o.y - i * Math.max(17.5 * p, 14)),
       radii = [3.7, 4.6, 3.6];
     stations.forEach((station, i) => {
       station.position.set(xs[i], ys[i], 0);
@@ -324,14 +326,11 @@ export function continuation(f: Finishes) {
         scale: s,
       });
     });
-    prize.updateMatrixWorld(true);
-    prize.add(socket);
-    socket.position.set(0, -4.12, 0);
-    socket.rotation.x = Math.PI;
     const at = (x: number, y: number, z: number) => new T.Vector3(x, y, z),
       points = [
-        prize.localToWorld(new T.Vector3(0, -4.2, 0)),
-        prize.localToWorld(new T.Vector3(0, -5.4, 0.2)),
+        o.start.clone(),
+        o.start.clone().add(new T.Vector3(0.9 * s, -0.25 * s, 0.35 * s)),
+        o.start.clone().add(new T.Vector3(1.4 * s, -1.6 * s, 0.6 * s)),
       ];
     const stopPoints: number[] = [];
     // A falling S-bend between stops, then a downward spiral around the station.
@@ -351,8 +350,8 @@ export function continuation(f: Finishes) {
         points.push(spiralAt(i, k / count, new T.Vector3()));
       }
     };
-    let fromX = px,
-      fromY = points[1].y;
+    let fromX = points[2].x,
+      fromY = points[2].y;
     xs.forEach((x, i) => {
       descend(fromX, fromY, i);
       if (i < 2) {
@@ -392,21 +391,19 @@ export function continuation(f: Finishes) {
       anchors[i + 1] = best;
     });
     anchors[0] = 0;
-    // Same camera distance and height relationship as the prize shot.
-    framing[0].position.copy(prizeFraming.position);
-    framing[0].aim.copy(prizeFraming.aim);
-    const toPrize = prizeFraming.position.x - px,
-      aimHeight = prizeFraming.aim.y - prize.position.y,
-      eyeHeight = prizeFraming.position.y - prize.position.y;
+    // Ride from Registration's shot to each station at the prize shot's relation.
+    framing[0].position.copy(o.startFraming.position);
+    framing[0].aim.copy(o.startFraming.aim);
+    const r = o.relation;
     xs.forEach((x, i) => {
-      const offset = portrait ? 0 : i === 1 ? -toPrize : toPrize,
+      const offset = i === 1 ? -r.toStation : r.toStation,
         // Phones keep the sculpture in the upper half, above the copy.
-        lift = phone ? 3.8 : portrait ? 2.6 : 0;
-      framing[i + 1].aim.set(x + offset, ys[i] + aimHeight - lift, 0);
+        lift = o.phone ? 3.8 : portrait ? 2.6 : 0;
+      framing[i + 1].aim.set(x + offset, ys[i] + r.aimHeight - lift, 0);
       framing[i + 1].position.set(
         x + offset,
-        ys[i] + eyeHeight - lift,
-        prizeFraming.position.z,
+        ys[i] + r.eyeHeight - lift,
+        r.distance,
       );
     });
   };
@@ -512,7 +509,7 @@ export function continuation(f: Finishes) {
       } = frame,
       travel = clamp(frame.travel, 0, 3);
     let busy = false;
-    // The conduit is drawn just ahead of the camera, as on the way to the prize.
+    // The conduit is drawn just ahead of the camera, as along the journey above.
     const ahead = clamp(travel + 0.65, 0, 3),
       k = Math.min(2, Math.floor(ahead)),
       reveal = reduced
@@ -524,14 +521,14 @@ export function continuation(f: Finishes) {
     const signal = line.signal.uniforms;
     signal.time.value = t;
     signal.surge.value = surge;
-    // The finale sends a signal back up the whole conduit toward the prize.
+    // The finale sends a signal back up the whole conduit toward Registration.
     signal.ret.value = 1 - finale;
     signal.retPower.value =
       smooth(0, 0.08, finale) * (1 - smooth(0.92, 1, finale));
     line.dustMat.uniforms.time.value = t;
     line.dustMat.uniforms.opacity.value = smooth(0, 0.3, travel);
     line.headHalo.material.color
-      .set("#ffd9a0")
+      .set("#a8ffe0")
       .lerp(accent, smooth(0.2, 1.2, travel));
     line.headHalo.scale.setScalar(1.4 + Math.sin(t * 6) * 0.15);
     // Only the stations near the camera render, until the finale shows them all.
