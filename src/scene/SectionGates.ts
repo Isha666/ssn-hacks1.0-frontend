@@ -21,14 +21,7 @@ export function sectionGates() {
       warmth: { value: 0 },
     },
     vertexShader: `uniform float crossing;varying vec2 u;void main(){u=uv;vec3 p=position;p.z+=sin(p.x*6.+crossing*6.283)*sin(p.y*5.-crossing*4.)*.17;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader: `varying vec2 u;uniform float opacity,warmth,crossing,mode;void main(){vec2 p=(u-.5)*2.;float radius=length(p);float rim=exp(-pow((radius-.93)*18.,2.));float angle=atan(p.y,p.x);
-float spokes=abs(sin(9.*angle+radius*2.3));
-float rings=abs(sin(26.*radius+1.7*abs(sin(9.*angle))));
-float radialThread=1.-smoothstep(.035,.095,spokes);
-float crossThread=1.-smoothstep(.05,.16,rings);
-float opening=smoothstep(.12,.23,radius)*(1.-smoothstep(.9,1.25,radius));
-vec3 color=mix(vec3(.8,.65,1.),vec3(.87,.57,.2),warmth);
-float web=opening*(.68*radialThread+.42*crossThread)+rim*.24;
+    fragmentShader: `varying vec2 u;uniform float opacity,warmth,crossing,mode;void main(){vec2 p=(u-.5)*2.;float radius=length(p);float rim=exp(-pow((radius-.93)*18.,2.));float gx=fract(u.x*52.),gy=fract(u.y*38.);float grid=1.-smoothstep(.012,.012+fwidth(u.x*52.)*1.5,min(gx,1.-gx));grid+=1.-smoothstep(.012,.012+fwidth(u.y*38.)*1.5,min(gy,1.-gy));float seam=exp(-pow((p.x-sin(p.y*5.+crossing*4.)*.13)*38.,2.));vec3 color=mix(vec3(.59,.45,.81),vec3(.87,.57,.2),warmth);float web= rim*.25+grid*.12+seam*.13;
 float mist=exp(-radius*radius*1.6)*(.12+.1*sin(p.x*5.+p.y*3.+crossing*8.));
 float effect=mode<.5?web:mist;
 gl_FragColor=vec4(color,effect*opacity);}`,
