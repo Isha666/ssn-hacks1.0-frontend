@@ -2478,6 +2478,11 @@ html:not([data-scene-intro="ready"]) .progress-rail {
 .stage[data-chapter="tracks"] .registration-ui {
   visibility: hidden;
 }
+.stage[data-chapter="submit"] .registration-ui,
+.stage[data-chapter="faq"] .registration-ui,
+.stage[data-chapter="contact"] .registration-ui {
+  visibility: hidden;
+}
 .timeline-column {
   position: absolute;
   left: 13.5%;

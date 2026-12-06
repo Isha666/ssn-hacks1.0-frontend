@@ -486,7 +486,9 @@ export default function App() {
           timeline.current.setAttribute("aria-hidden", String(!visible));
         }
         if (registration.current) {
-          const visible = c.registration > 0.15;
+          // Registration hands over to Submission: once its copy has faded it must
+          // stop catching clicks and wheel scrolls meant for the panels below it.
+          const visible = c.registration * (1 - after.leave) > 0.15;
           registration.current.inert = !visible;
           registration.current.setAttribute("aria-hidden", String(!visible));
         }

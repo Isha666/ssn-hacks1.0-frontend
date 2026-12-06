@@ -61,6 +61,11 @@
 .ui :is(button, a, input, textarea, label, select, [tabindex]) {
   pointer-events: auto;
 }
+/* The submission console is a solid card: clicks and wheel scrolls on its
+   background and scrolling step panel belong to it, not to the scene behind. */
+.ui .console {
+  pointer-events: auto;
+}
 .ui[inert],
 .ui[inert] * {
   pointer-events: none !important;
