@@ -868,7 +868,7 @@ function Factory({ model, onReady, onFact }: Props) {
     );
     parts.gates.update(p, camera, warmth);
     if (m.reduced) parts.gates.root.visible = false;
-    const coinOrigin = prize.root.localToWorld(new T.Vector3(0, -3.6, 0)),
+    const coinOrigin = prize.root.localToWorld(new T.Vector3(0, -3.83, 0)),
       coinPointer = new T.Vector3(
         m.pointerX * 2,
         -m.pointerY * 2,

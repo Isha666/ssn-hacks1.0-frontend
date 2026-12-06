@@ -74,6 +74,7 @@ export function floatingCoins(count: number) {
     mesh.frustumCulled = false;
   }
   let wasVisible = false;
+  let previousChestPhase = 0;
   const start = new T.Vector3(),
     cursor = new T.Vector3(),
     target = new T.Vector3();
@@ -101,6 +102,13 @@ export function floatingCoins(count: number) {
       return;
     }
     if (!wasVisible) seeds.forEach((seed) => seed.position.copy(start));
+    if (burstEnabled && chestPhase < previousChestPhase)
+      seeds.slice(-6).forEach((seed) => seed.position.copy(start));
+    previousChestPhase = chestPhase;
+    const gust = burstEnabled
+      ? T.MathUtils.smoothstep(chestPhase, 0.04, 0.16) *
+        (1 - T.MathUtils.smoothstep(chestPhase, 0.18, 0.43))
+      : 0;
     wasVisible = true;
     finish.opacity = edge.opacity =
       T.MathUtils.smoothstep(launch, 0, 0.18) * 0.86;
@@ -140,7 +148,20 @@ export function floatingCoins(count: number) {
         target,
         build * (burstCoin ? T.MathUtils.smoothstep(flight, 0, 1) : 1),
       );
-      if (burstCoin) target.y += Math.sin(flight * Math.PI) * 1.25;
+      if (burstCoin) {
+        target.y += Math.sin(flight * Math.PI) * 1.6;
+      } else {
+        const side = target.x < start.x ? -1 : 1;
+        const edgeX = start.x + side * 0.85;
+        const distance = Math.hypot(
+          target.x - edgeX,
+          target.y - start.y,
+          target.z - start.z,
+        );
+        const pressure = gust * Math.exp(-distance * 0.24);
+        target.x += side * pressure * 2.4;
+        target.y += pressure * 1.35;
+      }
       target.y += Math.sin(age * Math.PI) * 1.8;
       const follow = instant
         ? 1
