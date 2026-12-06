@@ -2,6 +2,7 @@ import * as T from "three";
 import type { Finishes } from "./builders";
 import { mesh, random } from "./builders";
 import { tracks as trackData } from "../content/event";
+import { SECTION_ANCHORS } from "../motion/choreography";
 
 const cyan = "#67f5ff";
 const purple = "#b899ff";
@@ -297,7 +298,11 @@ function createSpecimen(index: number, root: T.Group, f: Finishes) {
 
 export function createTracks(f: Finishes) {
   const root = new T.Group();
-  root.position.set(30, 0, -1.5);
+  root.position.set(
+    SECTION_ANCHORS.tracks.x,
+    SECTION_ANCHORS.tracks.y,
+    SECTION_ANCHORS.tracks.z,
+  );
 
   const panels: T.Group[] = [];
   const activeFrames: T.Group[] = [];
@@ -597,7 +602,11 @@ export function updateTracks(
   tracks.root.visible = visible;
   if (!visible) return;
 
-  tracks.root.position.set(30, 0, -1.5);
+  tracks.root.position.set(
+    SECTION_ANCHORS.tracks.x,
+    SECTION_ANCHORS.tracks.y,
+    SECTION_ANCHORS.tracks.z,
+  );
   tracks.root.rotation.y = 0;
   tracks.thresholdMaterial.opacity =
     0.24 * (1 - T.MathUtils.smoothstep(local, 0.02, 0.22));

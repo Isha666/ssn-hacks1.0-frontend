@@ -8,14 +8,31 @@ import {
   submitRegistration,
   validateRegistrationForm,
 } from "../../src/content/registration";
-import { registrationProgress, stops } from "../../src/motion/choreography";
+import {
+  SECTION_ANCHORS,
+  registrationProgress,
+  registrationUnroll,
+  stops,
+} from "../../src/motion/choreography";
 
 describe("registration form validation, ink progress, and honest demo adapter", () => {
-  it("maps registration local progress reversibly cleanly after timeline", () => {
+  it("maps registration local progress and descending 3D anchors reversibly", () => {
     expect(stops.registration).toBe(2.14);
     expect(registrationProgress(2.14)).toBe(0);
     expect(registrationProgress(2.42)).toBeCloseTo(0.5, 10);
     expect(registrationProgress(2.7)).toBe(1);
+    expect(registrationUnroll(2.1)).toBe(0);
+    expect(registrationUnroll(2.22)).toBeGreaterThan(0.4);
+    expect(registrationUnroll(2.34)).toBe(1);
+    expect(SECTION_ANCHORS.tracks.y).toBeLessThan(0);
+    expect(SECTION_ANCHORS.timeline.y).toBeLessThan(SECTION_ANCHORS.tracks.y);
+    expect(SECTION_ANCHORS.registration.y).toBeLessThan(
+      SECTION_ANCHORS.timeline.y,
+    );
+    expect(SECTION_ANCHORS.timeline.z).toBeLessThan(SECTION_ANCHORS.tracks.z);
+    expect(SECTION_ANCHORS.registration.z).toBeLessThan(
+      SECTION_ANCHORS.timeline.z,
+    );
   });
 
   it("enforces official 1 to 4 team member bounds", () => {

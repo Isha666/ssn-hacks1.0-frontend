@@ -50,8 +50,23 @@ for (const viewport of viewports)
       "data-card-text-clear",
       "true",
     );
+    const navMenuToggle = page.locator(".nav-menu-toggle");
+    const clickNavSection = async (name: "About" | "Prizes") => {
+      if (await navMenuToggle.isVisible()) {
+        await navMenuToggle.click();
+        await page
+          .locator("#mobile-nav-drawer")
+          .getByRole("link", { name, exact: true })
+          .click();
+      } else {
+        await page
+          .locator(".nav-links-desktop")
+          .getByRole("link", { name, exact: true })
+          .click();
+      }
+    };
     await page.screenshot({ path: info.outputPath("hero.png") });
-    await page.getByRole("link", { name: "About", exact: true }).click();
+    await clickNavSection("About");
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
       "about",
@@ -116,7 +131,7 @@ for (const viewport of viewports)
     for (const path of await page.locator(".brochure-mounts path").all())
       await expect(path).toHaveAttribute("d", /^M /);
     await page.screenshot({ path: info.outputPath("description.png") });
-    await page.getByRole("link", { name: "Prizes", exact: true }).click();
+    await clickNavSection("Prizes");
     await expect(page.locator(".stage")).toHaveAttribute(
       "data-chapter",
       "prizes",
@@ -674,8 +689,43 @@ test("registration prints a physical 3D receipt after validation, updates ink le
     "registration",
     { timeout: 10000 },
   );
-  await expect(page.locator(".registration-panel h2")).toContainText(
+  await expect(page.locator(".registration-heading h2")).toContainText(
     "Make it official.",
+  );
+
+  // Heading stays outside the carpet panel, and scroll body has no internal scrollbar
+  const desktopPlacement = await page.evaluate(() => {
+    const heading = document
+      .querySelector(".registration-heading")
+      ?.getBoundingClientRect();
+    const panel = document
+      .querySelector(".registration-panel")
+      ?.getBoundingClientRect();
+    const body = document.querySelector(".registration-scroll-body");
+    const overflowY = body ? getComputedStyle(body).overflowY : "";
+    return {
+      headingOutsidePanel: Boolean(
+        heading && panel && heading.top < panel.top + 4,
+      ),
+      overflowY,
+    };
+  });
+  expect(desktopPlacement.headingOutsidePanel).toBe(true);
+  expect(desktopPlacement.overflowY).toBe("visible");
+
+  // Zooming out keeps the registration form attached in 3D matrix3d space
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect(page.locator(".registration-panel")).toBeVisible();
+  const matrixTransform = await page
+    .locator(".registration-panel")
+    .evaluate((el) => getComputedStyle(el).transform);
+  expect(matrixTransform).toContain("matrix");
+  await page
+    .getByRole("button", { name: "Reset model view", exact: true })
+    .click();
+  await expect(page.locator(".webgl canvas")).toHaveAttribute(
+    "data-view-zoom",
+    "1.000",
   );
 
   // Invalid submission focuses first invalid field without printing
@@ -686,7 +736,9 @@ test("registration prints a physical 3D receipt after validation, updates ink le
   );
   expect(idleFeed).toBeLessThan(0.25);
 
-  // Changing team size dynamically toggles member fields
+  // Changing team size dynamically toggles member fields without internal scrollbars
+  await page.locator("#reg-team-size").selectOption("4");
+  await expect(page.locator("#reg-member-2-name")).toBeVisible();
   await page.locator("#reg-team-size").selectOption("2");
   await expect(page.locator("#reg-member-0-name")).toBeVisible();
   await page.locator("#reg-team-name").fill("Quantum Pulse");
@@ -710,6 +762,13 @@ test("registration prints a physical 3D receipt after validation, updates ink le
   ).toBeDisabled();
   await expect
     .poll(async () =>
+      Number(
+        await page.locator(".webgl canvas").getAttribute("data-reg-unroll"),
+      ),
+    )
+    .toBeGreaterThan(0.95);
+  await expect
+    .poll(async () =>
       Number(await page.locator(".webgl canvas").getAttribute("data-reg-feed")),
     )
     .toBeGreaterThan(0.95);
@@ -717,7 +776,7 @@ test("registration prints a physical 3D receipt after validation, updates ink le
     path: info.outputPath("registration-printed.png"),
   });
 
-  // Check phone viewport layout fits header and controls without overflow
+  // Check phone viewport layout fits hamburger header and single-column form without overflow
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate((position) => {
     const journey = document.querySelector(".journey") as HTMLElement;
@@ -726,17 +785,21 @@ test("registration prints a physical 3D receipt after validation, updates ink le
       behavior: "instant",
     });
   }, journeyScrollPosition(2.42));
+  await expect(page.locator(".nav-menu-toggle")).toBeVisible();
   const phoneLayout = await page.evaluate(() => {
     const regLink = document
-      .querySelector('.site-header a[href="#registration"]')
+      .querySelector('.site-header nav > a[href="#registration"]')
       ?.getBoundingClientRect();
+    const body = document.querySelector(".registration-scroll-body");
     return {
       overflowX: document.documentElement.scrollWidth > innerWidth,
       headerFits: Boolean(regLink && regLink.right <= innerWidth + 1),
+      bodyOverflowY: body ? getComputedStyle(body).overflowY : "",
     };
   });
   expect(phoneLayout.overflowX).toBe(false);
   expect(phoneLayout.headerFits).toBe(true);
+  expect(phoneLayout.bodyOverflowY).toBe("visible");
 
   // Reverse scroll smoothly restores Time Engine
   await page.evaluate((position) => {

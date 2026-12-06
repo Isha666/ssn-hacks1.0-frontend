@@ -147,7 +147,9 @@ export default function App() {
     [dialogType, setDialogType] = useState<"brochure" | "registration">(
       "brochure",
     ),
-    [dialogOpen, setDialogOpen] = useState(false);
+    [dialogOpen, setDialogOpen] = useState(false),
+    [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const model = useRef<MotionModel>({
     progress: 0,
     scrollProgress: 0,
@@ -160,6 +162,7 @@ export default function App() {
     visible: true,
     view: defaultView(),
     regCompletion: 0,
+    regTeamSize: 3,
     regWorkflow: "editing",
     regRecord: null,
   });
@@ -484,12 +487,21 @@ export default function App() {
       >
         Skip to hackathon details
       </a>
-      <header className="site-header">
+      <header
+        className="site-header"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && menuOpen) {
+            setMenuOpen(false);
+            menuButtonRef.current?.focus();
+          }
+        }}
+      >
         <a
           className="wordmark"
           href="#home"
           onClick={(e) => {
             e.preventDefault();
+            setMenuOpen(false);
             navigate(0, "home");
           }}
         >
@@ -498,11 +510,85 @@ export default function App() {
           <span className="edition">1.0</span>
         </a>
         <nav aria-label="Main navigation">
+          <div className="nav-links-desktop">
+            <a
+              href="#about"
+              aria-current={section === "about" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(stops.about, "about");
+              }}
+            >
+              About
+            </a>
+            <a
+              href="#prizes"
+              aria-current={section === "prizes" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(stops.prizes, "prizes");
+              }}
+            >
+              Prizes
+            </a>
+            <a
+              href="#tracks"
+              aria-current={section === "tracks" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(trackStop(0), "tracks");
+              }}
+            >
+              Tracks
+            </a>
+            <a
+              href="#timeline"
+              aria-current={section === "timeline" ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(timelineStop(2), "timeline");
+              }}
+            >
+              Timeline
+            </a>
+          </div>
+          <a
+            className="pill small"
+            href="#registration"
+            aria-current={section === "registration" ? "location" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              navigate(registrationStop, "registration");
+            }}
+          >
+            Register
+          </a>
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className="nav-menu-toggle"
+            aria-label={
+              menuOpen ? "Close navigation menu" : "Open navigation menu"
+            }
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav-drawer"
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            <span aria-hidden="true" className="nav-menu-icon" />
+          </button>
+        </nav>
+        <div
+          id="mobile-nav-drawer"
+          className={`mobile-nav-drawer ${menuOpen ? "open" : ""}`}
+          hidden={!menuOpen}
+        >
           <a
             href="#about"
             aria-current={section === "about" ? "location" : undefined}
             onClick={(e) => {
               e.preventDefault();
+              setMenuOpen(false);
               navigate(stops.about, "about");
             }}
           >
@@ -513,6 +599,7 @@ export default function App() {
             aria-current={section === "prizes" ? "location" : undefined}
             onClick={(e) => {
               e.preventDefault();
+              setMenuOpen(false);
               navigate(stops.prizes, "prizes");
             }}
           >
@@ -523,6 +610,7 @@ export default function App() {
             aria-current={section === "tracks" ? "location" : undefined}
             onClick={(e) => {
               e.preventDefault();
+              setMenuOpen(false);
               navigate(trackStop(0), "tracks");
             }}
           >
@@ -533,23 +621,25 @@ export default function App() {
             aria-current={section === "timeline" ? "location" : undefined}
             onClick={(e) => {
               e.preventDefault();
+              setMenuOpen(false);
               navigate(timelineStop(2), "timeline");
             }}
           >
             Timeline
           </a>
           <a
-            className="pill small"
             href="#registration"
+            className="mobile-nav-register"
             aria-current={section === "registration" ? "location" : undefined}
             onClick={(e) => {
               e.preventDefault();
+              setMenuOpen(false);
               navigate(registrationStop, "registration");
             }}
           >
-            Register
+            Register team →
           </a>
-        </nav>
+        </div>
       </header>
       <main
         id="home"
