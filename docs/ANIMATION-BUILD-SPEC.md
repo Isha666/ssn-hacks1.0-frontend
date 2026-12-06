@@ -25,7 +25,9 @@ The runtime baseline documented here is the `main` implementation at `8a64542`. 
 | Tracks | Implemented | A curved, physically connected gallery wall with five independently animated specimens and pending official labels. |
 | Timeline and live clock | Implemented | Three calendar rollers, an independent Asia/Kolkata clock, pending-aware event countdown, projected tesseract and connected axle conduits. |
 | Registration | Planned construction below | Stable form on a flexible sheet, filling ink reservoir and a physical one-second receipt feed. |
-| Contact | Planned construction below | A grounded chrome signal-loop sculpture, terminating the cable. |
+| Submission | Implemented | The Uplink forge: a glass capsule charged by a frontend-only form, four step plates riding the conduit's spiral and a transmit launch. Nothing is uploaded. |
+| FAQ | Implemented | The Oracle: a plasma core in an armillary with every question riding the conduit's spiral as a glass card, in step with the readable HTML answer. |
+| Contact | Implemented | A grounded chrome signal-loop sculpture terminating the cable, organiser tags circulating the loop, and a closing pull-back along the whole second conduit. |
 
 Do not bring the earlier black-hole movie back into this version. The current experience begins with a short wand/weave assembly and is then driven by native scroll. The original portfolio experiment is separate and must remain untouched.
 
@@ -301,13 +303,25 @@ Use mint/teal accents with small amber roller lights. At entry, the thread flatt
 
 ## 13. Contact: terminate the signal
 
-**Planned, not implemented.** Reference: [Contact sculpture](storyboard/07-contact.png). Build a low chrome plinth attached to the incoming pipe, a supported central glass/glowing hub and an interwoven silver ribbon loop around it. Three thin blue signal arcs rise from the hub. This is a visible end to the factory, not another floating-card gallery.
+Implemented in `src/scene/Continuation.ts`, `src/scene/WorkshopParts.ts`, `src/scene/RideCards.ts`, `src/motion/workshop.ts` and `src/features/{Submission,Faq,Contact}.tsx`, together with Submission and FAQ, as described in [13.1](#131-the-second-conduit-submission-faq-and-contact). Reference: [Contact sculpture](storyboard/07-contact.png). Build a low chrome plinth attached to the incoming pipe, a supported central glass/glowing hub and an interwoven silver ribbon loop around it. Three thin blue signal arcs rise from the hub. This is a visible end to the factory, not another floating-card gallery.
 
 Use lathed/stacked cylinders for the plinth, a closed ribbon/tube curve for the loop and a single restrained transparent sphere for the hub. Animate the loop with very slow precession. Signal arcs travel outward with smooth spatial falloff; stagger their phase so the entire light does not blink on/off together. Pointer input gives a small damped tilt; a keyboard focus response can provide the same local emphasis without requiring a mouse.
 
 During entry the mint conduit curves into the plinth and changes to blue; a few line segments resolve into the loop's final contour. Keep the previous device in peripheral distance until this loop is established. End with a grounded resting pose, not a sudden camera cut or infinite extension of the wire.
 
 Display confirmed organiser names, email, venue and brochure actions as ordinary HTML. Verify contacts from the actual supplied brochure/organisers before publishing; generated-image lettering is not a data source. Mail links must be real `mailto:` actions. Contact reuses the existing brochure dialog instead of loading a second PDF subsystem. Reduced motion retains the sculpture silhouette and every contact action.
+
+### 13.1 The second conduit: Submission, FAQ and Contact
+
+A second conduit, built like the first (chrome tube, additive signal sleeve, collars, travelling sparks), leaves Registration's outgoing socket and falls vertically down a shaft. It spirals 1.25 turns around each of three stations, leaves through each pedestal and ends in the Contact plinth. The camera rides it at the prize shot's distance and height relation, so the stations read at the same size as the earlier sculptures.
+
+Scroll: `.journey-split` sits at 912svh, where Registration's range ends, so every earlier scroll distance is unchanged. A second ScrollTrigger drives `after` (0..1) over the next 600svh. `afterChapter(after)` returns `travel` (0 Registration, 1 Submission, 2 FAQ, 3 Contact), each stop's `dwell` and the closing `finale`; stops are Submission 0.18, FAQ 0.44 to 0.64, Contact 0.9. No stretch of scroll is idle: between stops the camera travels while a comet head draws the conduit ahead of it; within a stop the camera circles the station and the station turns. A unit test enforces this.
+
+- **Submission (the Uplink forge).** The forge assembles on arrival (gyros drop in, arms close, the capsule settles). Valid form completion fills the capsule and docks shards onto its crystal; the chosen track tints the core. Four step plates ride the spiral; the current step swings to the front. Transmit is a local demo: it launches the capsule and shows a receipt. Nothing is uploaded and no registration or payment service is called.
+- **FAQ (the Oracle).** Every question is a glass card riding the spiral; scroll brings each to the front beside its readable HTML answer, and a beam joins the core to it. Search, categories, arrows and the pager target the same stops. These cards deliberately echo the About cards at the request of the section owner; they ride the conduit itself rather than a separate orbit.
+- **Contact (the signal loop).** The conduit ends in the plinth. Email, both organisers and the venue circulate the loop as small tags; the readable details, `mailto:` action and the existing brochure dialog stay in HTML. The finale pulls the camera up and back to show the whole second conduit while a signal runs back up it.
+
+Reduced motion shows every station in its finished pose with the conduit fully drawn. Without WebGL the three sections fall into page flow.
 
 ## 14. Shared transitions: different thresholds, one journey
 
@@ -323,7 +337,8 @@ Use this pattern for new boundaries:
 | Prizes → Tracks, planned | Coin field bends/settles back to the prize volume; curved web opens around the wall inlet. | Conduit and two grounded mechanisms; no coins copied into every later section. |
 | Tracks → Timeline | Gallery outlet feeds the roller axle; the frame resolves around the rollers and clock. | Matched cable ports, eased exit camera, scroll state and cyan-to-coral color interpolation. |
 | Timeline → Registration, planned | Axle outlet flows into tube; lattice resolves and flexible sheet unfurls. | Actual tube connection, no blackout, calm color shift to mint. |
-| Registration → Contact, planned | Outgoing tube carries the signal; line segments resolve into the final loop. | Printer result/state stays valid, conduit ends in visible plinth. |
+| Registration → Submission | The printer's outgoing socket feeds a second conduit; a comet head draws it down the shaft and the mint shifts to violet and teal. | Registration result stays valid; the camera rides the wire with no cut. |
+| Submission → FAQ → Contact | The conduit leaves each pedestal and spirals around the next station; the finale pulls back along it. | One wire throughout, ending in the Contact plinth. |
 
 Do not apply every possible effect at every boundary. Use one primary transition per boundary plus the common pipe movement. Pixelation can use deterministic cell hashes and a progress threshold; web deformation uses a low-resolution membrane and a masked local opening; erosion uses seeded surface samples. Do not use nondeterministic randomness on each frame or swap to a screenshot for the transition.
 
