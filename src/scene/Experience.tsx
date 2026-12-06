@@ -835,10 +835,11 @@ function Factory({ model, onReady, onFact }: Props) {
               : (1 - smooth(0.912, 0.94, p)) *
                 (0.42 * Math.sin(t * 1.7 + i) + 0.16 * Math.sin(t * 2.8 + i));
             mounts.children[i + 2].setAttribute("r", String(width * 0.6));
-            mounts.children[i].setAttribute(
-              "d",
-              `M ${x} ${y} C ${x + slack * (i === 0 ? 1 + gust : -1 + gust)} ${y - slack * 0.32}, ${center.x - slack * (0.65 + gust)} ${end + bend}, ${center.x} ${end}`,
-            );
+            const ribbonPath =
+              i === 1
+                ? `M ${x} ${y} C ${x - (x - center.x) * 0.38} ${y - slack * (0.5 + gust)}, ${center.x} ${end - slack}, ${center.x} ${end}`
+                : `M ${x} ${y} C ${x + slack * (i === 0 ? 1 + gust : -1 + gust)} ${y - slack * 0.32}, ${center.x - slack * (0.65 + gust)} ${end + bend}, ${center.x} ${end}`;
+            mounts.children[i].setAttribute("d", ribbonPath);
             mounts.children[i + 2].setAttribute("cx", String(x));
             mounts.children[i + 2].setAttribute("cy", String(y));
           });
